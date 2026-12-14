@@ -119,7 +119,7 @@ Shiro was built with the help of AI assistants:
 
 - **Claude** (Anthropic) - the backend protocol, the self-hosted setup, the training pipeline and the rename
 - **Gemini** (Google)
-- **ChatGPT (Codex)** (OpenAI) — prepared the GitHub repository and published Shiro 1.0.0.
+- **[ChatGPT (Codex)](https://github.com/codex)** (OpenAI) — prepared the GitHub repository and published Shiro 1.0.0.
 
 ## Credits and license
 
