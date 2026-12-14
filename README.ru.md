@@ -34,6 +34,8 @@
   </p>
 </div>
 
+Сопровождение ShiroAC — [Kavik166](https://github.com/Kavik166)
+
 [Скачать Shiro 1.0.0](https://github.com/Kavik166/ShiroAC/releases/download/v1.0.0/Shiro-1.0.0.jar) · Paper/Folia 1.21.11 · Java 21
 
 ## Что такое Shiro
