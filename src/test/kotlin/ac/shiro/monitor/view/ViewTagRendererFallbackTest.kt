@@ -1,0 +1,241 @@
+/*
+ * This file is part of Shard - https://github.com/KaelusAI/Shard
+ * Copyright (C) 2026 KaelusAI
+ *
+ * Shard is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Shard is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+package ac.shiro.monitor.view
+
+import ac.shiro.ai.label.LabelCatalog
+import ac.shiro.config.ConfigView
+import ac.shiro.data.CollectManager
+import ac.shiro.detection.CardRow
+import ac.shiro.detection.DetectionState
+import ac.shiro.detection.ModelCard
+import ac.shiro.detection.PlayerInference
+import ac.shiro.mitigation.MitigationState
+import ac.shiro.monitor.core.MonitorSampler
+import ac.shiro.player.PlayerDataManager
+import ac.shiro.player.ShiroPlayer
+import io.mockk.every
+import io.mockk.mockk
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.spongepowered.configurate.yaml.YamlConfigurationLoader
+
+class ViewTagRendererFallbackTest {
+  private val config =
+    ViewRuntimeConfig(
+      updateTicks = 2,
+      rebindCycles = 10,
+      resyncCycles = 50,
+      pingRefreshCycles = 20,
+      pingBucketMs = 10,
+      placement = ViewPlacement.BELOW_NAME,
+      belowTitle = "",
+      fallbackProb = "--",
+      fallbackBuffer = "??",
+      probDecimals = 0,
+      bufferDecimals = 2,
+      prefixTemplate = "{prob}|{buffer}",
+      suffixTemplate = "",
+      belowTemplate = "{prob}",
+      defaultBelowText = "--",
+      usesPing = false,
+    )
+
+  @Test
+  fun `unknown player falls back on both values and scores zero`() {
+    val playerDataManager = mockk<PlayerDataManager>()
+    val target = mockk<org.bukkit.entity.Player>(relaxed = true)
+    every { playerDataManager.getPlayer(target) } returns null
+
+    val rendered =
+      ViewTagRenderer(MonitorSampler(playerDataManager, noCollector()), emptyCatalog())
+        .render(target, target, "", config)
+
+    assertEquals("--|??", rendered.prefix)
+    assertEquals("--", rendered.below)
+    assertEquals(0, rendered.belowScore)
+  }
+
+  @Test
+  fun `present ai check renders formatted values and a rounded score`() {
+    val playerDataManager = mockk<PlayerDataManager>()
+    val target = mockk<org.bukkit.entity.Player>(relaxed = true)
+    val shiroPlayer = mockk<ShiroPlayer>()
+    val aiCheck = mockk<PlayerInference>()
+    val state = mockk<DetectionState>()
+    every { playerDataManager.getPlayer(target) } returns shiroPlayer
+    every { shiroPlayer.combat } returns mockk(relaxed = true)
+    every { shiroPlayer.mitigation } returns MitigationState()
+    every { shiroPlayer.ai } returns aiCheck
+    every { shiroPlayer.detection } returns state
+    every { state.lastProbability } returns 0.954
+    every { state.primaryBuffer } returns 12.5
+    every { state.prob90 } returns 0
+    every { aiCheck.inferenceProgressByModel() } returns emptyList()
+    every { aiCheck.streamBlockReason } returns null
+    every { state.shownModelTitle } returns ""
+    every { state.modelCards() } returns emptyList()
+    every { state.labelBufferSnapshot() } returns emptyMap()
+    every { state.lastCheatProbability } returns 0.954
+    every { state.lastLabelProbabilities } returns emptyMap()
+    every { state.declaredLabels } returns emptyList()
+
+    val rendered =
+      ViewTagRenderer(MonitorSampler(playerDataManager, noCollector()), emptyCatalog())
+        .render(target, target, "", config)
+
+    assertEquals("95|12.50", rendered.prefix)
+    assertEquals("95", rendered.below)
+    assertEquals(95, rendered.belowScore)
+  }
+
+  @Test
+  fun `the nameplate names the detection its numbers belong to, and takes turns`() {
+    val labelled =
+      config.copy(
+        prefixTemplate = "{prob}|{buffer}",
+        suffixTemplate = "{label_tag}",
+        labelTemplate = " [{label}]",
+        labelRotateMillis = 2_000L,
+      )
+    val playerDataManager = labelledPlayer()
+    val target = target(playerDataManager)
+
+    val first = renderAt(playerDataManager, target, labelled, 0L)
+    val second = renderAt(playerDataManager, target, labelled, 2_000L)
+
+    assertEquals("30|70.00", first.prefix)
+    assertEquals(" [aim    ]", first.suffix, "padded so a centred nameplate does not jump")
+    assertEquals("99|5.00", second.prefix)
+    assertEquals(" [trigger]", second.suffix)
+  }
+
+  @Test
+  fun `a viewer pinned to one detection keeps it on the nameplate`() {
+    val labelled =
+      config.copy(
+        prefixTemplate = "{prob}|{buffer}",
+        suffixTemplate = "{label_tag}",
+        labelTemplate = " [{label}]",
+        labelRotateMillis = 2_000L,
+      )
+    val playerDataManager = labelledPlayer()
+    val target = target(playerDataManager)
+
+    val rendered =
+      (0..3).map { renderAt(playerDataManager, target, labelled, it * 2_000L, "trigger") }
+
+    assertEquals(1, rendered.map(RenderedTag::suffix).distinct().size)
+    assertEquals(" [trigger]", rendered[0].suffix)
+  }
+
+  @Test
+  fun `the shipped below-name placement carries the label, because it draws nothing else`() {
+    val shipped = ViewRuntimeConfig.from(ConfigView(loadShippedMonitor()))
+    val playerDataManager = labelledPlayer()
+    val target = target(playerDataManager)
+
+    val rendered = renderAt(playerDataManager, target, shipped, 0L)
+
+    assertTrue(
+      "aim" in rendered.below,
+      "older viewers fall back to BELOW_NAME, so a label only in the suffix would never be seen",
+    )
+    assertTrue("aim" in rendered.display, "the default TEXT_DISPLAY names the detection too")
+    assertEquals(ViewPlacement.TEXT_DISPLAY, shipped.placement)
+  }
+
+  @Test
+  fun `a model without labels leaves the nameplate exactly as it was`() {
+    val labelled = config.copy(suffixTemplate = "{label_tag}", labelTemplate = " [{label}]")
+    val playerDataManager = mockk<PlayerDataManager>()
+    val target = mockk<org.bukkit.entity.Player>(relaxed = true)
+    every { playerDataManager.getPlayer(target) } returns null
+
+    val rendered =
+      ViewTagRenderer(MonitorSampler(playerDataManager, noCollector()), emptyCatalog())
+        .render(target, target, "", labelled)
+
+    assertEquals("", rendered.suffix, "no empty brackets over an unlabelled player's head")
+  }
+
+  private fun renderAt(
+    playerDataManager: PlayerDataManager,
+    target: org.bukkit.entity.Player,
+    config: ViewRuntimeConfig,
+    millis: Long,
+    pinned: String = "",
+  ): RenderedTag =
+    ViewTagRenderer(
+        MonitorSampler(playerDataManager, noCollector()),
+        emptyCatalog(),
+        { pinned },
+        clock = { millis },
+      )
+      .render(target, target, "", config)
+
+  private fun loadShippedMonitor() =
+    YamlConfigurationLoader.builder()
+      .file(
+        java.io.File(
+          this::class.java.classLoader.getResource("monitor.yml")?.toURI()
+            ?: error("bundled monitor.yml is missing from the test classpath")
+        )
+      )
+      .build()
+      .load()
+
+  private fun labelledPlayer(): PlayerDataManager = mockk<PlayerDataManager>()
+
+  private fun target(playerDataManager: PlayerDataManager): org.bukkit.entity.Player {
+    val target = mockk<org.bukkit.entity.Player>(relaxed = true)
+    val shiroPlayer = mockk<ShiroPlayer>()
+    val aiCheck = mockk<PlayerInference>()
+    val state = mockk<DetectionState>()
+    every { playerDataManager.getPlayer(target) } returns shiroPlayer
+    every { shiroPlayer.combat } returns mockk(relaxed = true)
+    every { shiroPlayer.mitigation } returns MitigationState()
+    every { shiroPlayer.ai } returns aiCheck
+    every { shiroPlayer.detection } returns state
+    every { state.lastProbability } returns 0.99
+    every { state.primaryBuffer } returns 70.0
+    every { state.prob90 } returns 0
+    every { aiCheck.inferenceProgressByModel() } returns emptyList()
+    every { aiCheck.streamBlockReason } returns null
+    every { state.shownModelTitle } returns ""
+    every { state.modelCards() } returns
+      listOf(
+        ModelCard(
+          "a",
+          50.0,
+          70.0,
+          listOf(CardRow("aim", 70.0, 0.30), CardRow("trigger", 5.0, 0.99)),
+        )
+      )
+    every { state.labelBufferSnapshot() } returns mapOf("aim" to 70.0, "trigger" to 5.0)
+    every { state.lastCheatProbability } returns 0.99
+    every { state.lastLabelProbabilities } returns mapOf("aim" to 0.30, "trigger" to 0.99)
+    every { state.declaredLabels } returns listOf("aim", "trigger")
+    return target
+  }
+}
+
+private fun noCollector(): CollectManager =
+  mockk<CollectManager>(relaxed = true).also { every { it.getSession(any()) } returns null }
+
+private fun emptyCatalog(): LabelCatalog = LabelCatalog({ emptyMap() }, { emptyMap() })

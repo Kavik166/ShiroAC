@@ -1,0 +1,70 @@
+# Подстановки в командах:
+#   <player>      ник игрока
+#   <uuid>        UUID игрока
+#   <check_name>  название проверки, давшей флаг
+#   <vl>          сколько раз эта группа уже флаганула игрока
+#   <verbose>     подробности от проверки
+#   <labels>      метки модели для этого обнаружения, через запятую
+#
+# Особые действия:
+#   [alert]             сообщение персоналу с правом shiro.alerts
+#   [log]               сохранить флаг, виден в /shiro logs
+#   [broadcast] <текст> сообщение всем онлайн
+#   [reset]             сбросить счётчик флагов этой группы
+#   [wait] <время>      пауза перед следующим действием (10s, 40t, 500ms)
+#   Любая другая строка выполняется как команда консоли.
+#
+# commands: именованные наборы команд этого сервера. Панель видит только их названия.
+#
+# groups: на каждом уровне флаг попадает в группу, которая точнее всего называет его модель или метку,
+#         иначе в "other" этого уровня. Модели без меток (как Nano) флагают как "general".
+#   models / labels: что принимает группа; если не указано - всё
+#   expire:  более старые флаги не считаются (30d, 12h), вложенные группы наследуют
+#   actions: число флагов -> набор команд, выполняется самый высокий достигнутый шаг.
+#            { 1: warn, 3: ban-1h } - предупреждение на 1-2 флаге, бан с 3-го; {} - не наказывать.
+#   groups / other: вложенные группы и куда идут флаги, которые не взяла ни одна
+#
+# /shiro punishments показывает, куда попадает каждая модель и метка.
+config-version: 2
+
+commands:
+  alert:
+    - "[alert]"
+    - "[log]"
+  warn:
+    - "[alert]"
+    - "[log]"
+    - "kick <player> Your combat looked unusual. Reconnect and keep playing."
+  ban-1h:
+    - "[alert]"
+    - "[log]"
+    - "tempban <player> 1h Your combat looked unusual."
+  ban-6h:
+    - "[alert]"
+    - "[log]"
+    - "tempban <player> 6h Your combat looked unusual."
+  ban-1d:
+    - "[alert]"
+    - "[log]"
+    - "tempban <player> 1d Your combat looked unusual."
+  ban-7d:
+    - "[alert]"
+    - "[log]"
+    - "tempban <player> 7d Your combat looked unusual."
+  ban-30d:
+    - "[alert]"
+    - "[log]"
+    - "[broadcast] <gradient:#39FF14:#ADFF2F>Shiro</gradient> <gray>banned</gray> <white><player></white> <gray>for 30 days.</gray>"
+    - "tempban <player> 30d Your combat looked unusual."
+    - "[reset]"
+
+groups:
+  general:
+    labels: ["general", "aim"]
+    expire: 30d
+    # Первый флаг только оповещает персонал: один флаг AI - ещё не доказательство.
+    actions: { 1: alert, 2: warn, 3: ban-1h, 6: ban-6h, 12: ban-1d, 20: ban-7d, 30: ban-30d }
+
+other:
+  expire: 30d
+  actions: { 1: alert }

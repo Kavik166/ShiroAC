@@ -1,0 +1,207 @@
+/*
+ * This file is part of Shard - https://github.com/KaelusAI/Shard
+ * Copyright (C) 2026 KaelusAI
+ *
+ * This file contains code derived from GrimAC.
+ * The original authors of GrimAC are credited below.
+ *
+ * Copyright (c) 2021-2026 GrimAC, DefineOutside and contributors.
+ *
+ * Shard is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Shard is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+package ac.shiro.command.commands.info
+
+import ac.shiro.Shiro
+import ac.shiro.command.ShiroCommand
+import ac.shiro.command.TargetResolver
+import ac.shiro.command.shiroCommand
+import ac.shiro.config.ConfigManager
+import ac.shiro.config.LocaleManager
+import ac.shiro.database.AiSnapshot
+import ac.shiro.database.DatabaseManager
+import ac.shiro.database.KnownPlayer
+import ac.shiro.mitigation.ScoreMath
+import ac.shiro.player.PlayerDataManager
+import ac.shiro.player.ShiroPlayer
+import ac.shiro.scheduler.SchedulerService
+import ac.shiro.sender.Sender
+import ac.shiro.utils.Message
+import ac.shiro.utils.Messages
+import ac.shiro.utils.TimeUtil
+import java.time.Instant
+import java.util.Locale
+import java.util.logging.Logger
+import org.bukkit.Statistic
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
+import org.incendo.cloud.CommandManager
+import org.incendo.cloud.context.CommandContext
+
+private const val PERCENT = 100
+
+@Suppress("LongParameterList")
+class ProfileCommand(
+  private val plugin: Shiro,
+  private val targets: TargetResolver,
+  private val messages: Messages,
+  private val playerDataManager: PlayerDataManager,
+  private val configManager: ConfigManager,
+  private val localeManager: LocaleManager,
+  private val databaseManager: DatabaseManager,
+  private val scheduler: SchedulerService,
+  private val logger: Logger,
+) : ShiroCommand {
+  override fun register(manager: CommandManager<Sender>) {
+    manager.shiroCommand {
+      targets.target(literal("profile").permission("shiro.profile")).handler { execute(it) }
+    }
+  }
+
+  private fun execute(context: CommandContext<Sender>) {
+    val sender: CommandSender = context.sender().nativeSender
+    targets.resolve(context) { target ->
+      val online = plugin.server.getPlayer(target.uuid)
+      val shiroPlayer = online?.let { playerDataManager.getPlayer(it) }
+      if (online == null || shiroPlayer == null) {
+        offline(sender, target)
+      } else {
+        show(sender, online, shiroPlayer)
+      }
+    }
+  }
+
+  private fun show(sender: CommandSender, target: Player, shiroPlayer: ShiroPlayer) {
+    val aiCheck = shiroPlayer.detection
+
+    val sessionMillis = System.currentTimeMillis() - shiroPlayer.joinTime
+    var totalPlayTicks = 0L
+    try {
+      totalPlayTicks = target.getStatistic(Statistic.PLAY_ONE_MINUTE).toLong()
+    } catch (_: IllegalArgumentException) {
+      logger.fine("Failed to fetch PLAY_ONE_MINUTE for ${target.name}")
+    }
+
+    val totalPlayMillis = totalPlayTicks * 50
+
+    messages.sendMessageList(
+      sender,
+      Message.PROFILE_LINES,
+      "player",
+      target.name,
+      "ping",
+      target.ping.toString(),
+      "version",
+      shiroPlayer.user.clientVersion.releaseName,
+      "brand",
+      shiroPlayer.brand,
+      "session_time",
+      TimeUtil.formatDuration(sessionMillis, localeManager),
+      "total_playtime",
+      TimeUtil.formatDuration(totalPlayMillis, localeManager),
+      "ai_buffer",
+      String.format("%.2f", aiCheck.buffer),
+      "ai_probs_90",
+      aiCheck.prob90.toString(),
+      "ai_labels",
+      labelBreakdown(aiCheck.labelBufferSnapshot()),
+      "mitigation_tier",
+      shiroPlayer.mitigation.tierName,
+      "mitigation_score",
+      String.format(Locale.US, "%.1f", shiroPlayer.mitigation.score),
+      "mitigation_active",
+      shiroPlayer.mitigation.applied?.id ?: "-",
+      "windows",
+      shiroPlayer.mitigation.answers.toString(),
+      "probabilities",
+      histogram(
+        shiroPlayer.mitigation.shape().let {
+          AiSnapshot(0L, it.total, it.low, it.middle, it.high, 0L)
+        }
+      ),
+    )
+  }
+
+  private fun offline(sender: CommandSender, target: KnownPlayer) {
+    val uuid = target.uuid
+    val name = target.name
+
+    scheduler.runAsync {
+      val database = databaseManager.database
+      val snapshot = database.loadAiSnapshot(uuid)
+      val buffer = database.loadAiBuffer(uuid)
+      val score = database.loadMitigationScore(uuid)
+      val violations = database.getLogCount(uuid)
+
+      val lines =
+        messages.getMessageList(
+          Message.PROFILE_OFFLINE_LINES,
+          "player",
+          name,
+          "seen",
+          ago(snapshot?.savedAt),
+          "ai_buffer",
+          number(buffer?.buffer, 2),
+          "buffer_seen",
+          ago(buffer?.updatedAt),
+          "windows",
+          text(snapshot?.windows),
+          "high",
+          text(snapshot?.highWindows),
+          "probabilities",
+          histogram(snapshot),
+          "mitigation_score",
+          number(score?.score, 1),
+          "sessions",
+          score?.sessions?.toString() ?: "0",
+          "days",
+          score?.days?.toString() ?: "0",
+          "violations",
+          violations.toString(),
+        )
+
+      scheduler.runSync { lines.forEach { messages.sendMessage(sender, it) } }
+    }
+  }
+
+  private fun text(value: Long?): String = value?.toString() ?: "-"
+
+  private fun number(value: Double?, digits: Int): String =
+    value?.let { String.format(Locale.US, "%.${digits}f", it) } ?: "-"
+
+  private fun ago(millis: Long?): String =
+    millis?.let { TimeUtil.formatTimeAgo(Instant.ofEpochMilli(it), localeManager) } ?: "-"
+
+  private fun histogram(snapshot: AiSnapshot?): String {
+    val total = snapshot?.let { it.low + it.middle + it.high } ?: 0L
+    if (snapshot == null || total == 0L) return "-"
+    return localeManager
+      .getRawMessage(Message.MITIGATIONS_HISTOGRAM)
+      .replace("<low-mark>", ScoreMath.LOW_TAIL_UNTIL.toString())
+      .replace("<high-mark>", ScoreMath.SPIKE_FROM.toString())
+      .replace("<low>", share(snapshot.low, total))
+      .replace("<mid>", share(snapshot.middle, total))
+      .replace("<high>", share(snapshot.high, total))
+  }
+
+  private fun share(part: Long, total: Long): String = "${part * PERCENT / total}%"
+
+  private fun labelBreakdown(buffers: Map<String, Double>): String {
+    val catalog = configManager.labelCatalog
+    val visible = catalog.visible(buffers)
+    if (visible.isEmpty()) return "-"
+    return visible.joinToString(", ") { key ->
+      "${catalog.displayName(key)} ${String.format(Locale.US, "%.2f", buffers.getValue(key))}"
+    }
+  }
+}

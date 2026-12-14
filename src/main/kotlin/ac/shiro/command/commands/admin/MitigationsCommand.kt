@@ -1,0 +1,376 @@
+/*
+ * This file is part of Shard - https://github.com/KaelusAI/Shard
+ * Copyright (C) 2026 KaelusAI
+ *
+ * Shard is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Shard is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+package ac.shiro.command.commands.admin
+
+import ac.shiro.alert.AlertManager
+import ac.shiro.alert.AlertType
+import ac.shiro.command.ShiroCommand
+import ac.shiro.command.TargetResolver
+import ac.shiro.command.shiroCommand
+import ac.shiro.config.ConfigManager
+import ac.shiro.config.LocaleManager
+import ac.shiro.database.DatabaseManager
+import ac.shiro.database.KnownPlayer
+import ac.shiro.database.MitigationLogEntry
+import ac.shiro.mitigation.EffectChannel
+import ac.shiro.mitigation.MitigationLogStore
+import ac.shiro.mitigation.MitigationRuntime
+import ac.shiro.mitigation.MitigationSkip
+import ac.shiro.mitigation.MitigationState
+import ac.shiro.mitigation.ScoreMath
+import ac.shiro.mitigation.SkipReason
+import ac.shiro.player.PlayerDataManager
+import ac.shiro.player.ShiroPlayer
+import ac.shiro.scheduler.SchedulerService
+import ac.shiro.sender.Sender
+import ac.shiro.utils.Message
+import ac.shiro.utils.Messages
+import ac.shiro.utils.MiniText
+import ac.shiro.utils.TimeUtil
+import java.time.Instant
+import java.util.Locale
+import net.kyori.adventure.text.Component
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
+import org.incendo.cloud.CommandManager
+import org.incendo.cloud.bukkit.parser.PlayerParser
+import org.incendo.cloud.context.CommandContext
+
+private const val MAX_ROWS = 20
+private const val PERCENT = 100
+private const val LOG_LIMIT = 10
+
+@Suppress("LongParameterList", "TooManyFunctions")
+internal class MitigationsCommand(
+  private val targets: TargetResolver,
+  private val messages: Messages,
+  private val playerDataManager: PlayerDataManager,
+  private val configManager: ConfigManager,
+  private val skip: MitigationSkip,
+  private val runtime: MitigationRuntime,
+  private val localeManager: LocaleManager,
+  private val alertManager: AlertManager,
+  private val databaseManager: DatabaseManager,
+  private val scheduler: SchedulerService,
+  private val logStore: MitigationLogStore,
+) : ShiroCommand {
+
+  override fun register(manager: CommandManager<Sender>) {
+    manager.shiroCommand {
+      literal("mitigations").permission("shiro.mitigations").handler { list(it) }
+    }
+    manager.shiroCommand {
+      literal("mitigations")
+        .permission("shiro.mitigations")
+        .required("target", PlayerParser.playerParser())
+        .handler { explain(it) }
+    }
+    manager.shiroCommand {
+      literal("mitigations").literal("alerts").permission("shiro.mitigations.alerts").handler {
+        alerts(it)
+      }
+    }
+    manager.shiroCommand {
+      literal("mitigations").literal("logs").permission("shiro.mitigations").handler { logs(it) }
+    }
+    manager.shiroCommand {
+      targets
+        .target(literal("mitigations").literal("history").permission("shiro.mitigations"))
+        .handler { history(it) }
+    }
+    manager.shiroCommand {
+      literal("mitigations")
+        .literal("clear")
+        .permission("shiro.mitigations.clear")
+        .required("target", PlayerParser.playerParser())
+        .handler { clear(it) }
+    }
+  }
+
+  private fun list(context: CommandContext<Sender>) {
+    val sender: CommandSender = context.sender().nativeSender
+    val settings = configManager.mitigationSettings
+
+    if (!settings.enabled) {
+      messages.sendMessage(sender, Message.MITIGATIONS_DISABLED)
+      return
+    }
+
+    val rows =
+      playerDataManager
+        .getPlayers()
+        .filter { it.mitigation.matched != null }
+        .sortedByDescending { it.mitigation.score }
+
+    if (rows.isEmpty()) {
+      messages.sendMessage(sender, Message.MITIGATIONS_NOBODY)
+      return
+    }
+
+    messages.sendMessage(sender, Message.MITIGATIONS_HEADER, "count", rows.size.toString())
+    rows.take(MAX_ROWS).forEach { shiroPlayer ->
+      val state = shiroPlayer.mitigation
+      messages.sendMessage(
+        sender,
+        Message.MITIGATIONS_ROW,
+        "player",
+        shiroPlayer.player.name,
+        "tier",
+        state.tierName,
+        "score",
+        format(state.score),
+        "active",
+        state.applied?.id ?: "waiting",
+        "for",
+        TimeUtil.formatDuration(
+          System.currentTimeMillis() - state.matchedSinceMillis,
+          localeManager,
+        ),
+      )
+    }
+  }
+
+  private fun explain(context: CommandContext<Sender>) {
+    val sender: CommandSender = context.sender().nativeSender
+    val target: Player = context["target"]
+    val shiroPlayer = playerDataManager.getPlayer(target)
+
+    if (shiroPlayer == null) {
+      messages.sendMessage(sender, Message.MITIGATIONS_NO_DATA)
+      return
+    }
+
+    val state = shiroPlayer.mitigation
+    val settings = configManager.mitigationSettings
+    val reason = skip.skipReason(shiroPlayer)
+
+    messages.sendMessageList(
+      sender,
+      Message.MITIGATIONS_DETAIL,
+      "player",
+      target.name,
+      "tier",
+      state.tierName,
+      "applied",
+      state.applied?.id ?: "-",
+      "waiting",
+      pendingText(state),
+      "score",
+      format(state.score),
+      "windows",
+      "${state.answers} / ${settings.score.minAnswers}",
+      "sessions",
+      state.history.sessions.toString(),
+      "days",
+      state.history.days.toString(),
+      "channels",
+      channels(state.activeEffects),
+      "skipped",
+      skipText(reason),
+      "histogram",
+      histogram(shiroPlayer),
+    )
+  }
+
+  private fun history(context: CommandContext<Sender>) {
+    val sender = context.sender()
+
+    if (!logStore.enabled()) {
+      messages.sendMessage(sender.nativeSender, Message.MITIGATIONS_LOG_OFF)
+      return
+    }
+    targets.resolve(context) { target -> showHistory(sender, target) }
+  }
+
+  private fun showHistory(sender: Sender, target: KnownPlayer) {
+    warnIfStorageDegraded(sender)
+
+    val name = target.name
+    val uuid = target.uuid
+    scheduler.runAsync {
+      val entries =
+        databaseManager.database.getMitigationLog(uuid, LOG_LIMIT).map { entry ->
+          entryLine(Message.MITIGATIONS_HISTORY_ENTRY, entry)
+        }
+      scheduler.runSync {
+        if (entries.isEmpty()) {
+          messages.sendMessage(
+            sender.nativeSender,
+            Message.MITIGATIONS_HISTORY_EMPTY,
+            "player",
+            name,
+          )
+          return@runSync
+        }
+        sender.sendMessage(messages.getMessage(Message.MITIGATIONS_HISTORY_HEADER, "player", name))
+        entries.forEach { sender.sendMessage(it) }
+      }
+    }
+  }
+
+  private fun logs(context: CommandContext<Sender>) {
+    val sender = context.sender()
+
+    if (!logStore.enabled()) {
+      messages.sendMessage(sender.nativeSender, Message.MITIGATIONS_LOG_OFF)
+      return
+    }
+    warnIfStorageDegraded(sender)
+
+    scheduler.runAsync {
+      val entries =
+        databaseManager.database.getMitigationLog(LOG_LIMIT).map { entry ->
+          entryLine(Message.MITIGATIONS_LOGS_ENTRY, entry)
+        }
+      scheduler.runSync {
+        if (entries.isEmpty()) {
+          messages.sendMessage(sender.nativeSender, Message.MITIGATIONS_LOGS_EMPTY)
+          return@runSync
+        }
+        sender.sendMessage(messages.getMessage(Message.MITIGATIONS_LOGS_HEADER))
+        entries.forEach { sender.sendMessage(it) }
+      }
+    }
+  }
+
+  private fun warnIfStorageDegraded(sender: Sender) {
+    if (!databaseManager.isAvailable) {
+      messages.sendMessage(sender.nativeSender, Message.STORAGE_DEGRADED)
+    }
+  }
+
+  private fun entryLine(key: Message, entry: MitigationLogEntry): Component =
+    messages.getMessage(
+      key,
+      "server",
+      entry.serverName,
+      "player",
+      entry.playerName,
+      "rule",
+      entry.rule,
+      "tier",
+      entry.tier,
+      "score",
+      format(entry.score),
+      "for",
+      TimeUtil.formatDuration(entry.endedAt - entry.startedAt, localeManager),
+      "ago",
+      TimeUtil.formatTimeAgo(Instant.ofEpochMilli(entry.endedAt), localeManager),
+    )
+
+  private fun channels(effects: Map<EffectChannel, Double>): String {
+    if (effects.isEmpty()) return "-"
+    return effects.entries.joinToString("<newline>   ") { (channel, value) ->
+      val hint = channelHint(channel)
+      val text = "${channel.key} ${channelValue(channel, value)}"
+      if (hint.isBlank()) text else "<hover:show_text:'${quoted(hint)}'>$text</hover>"
+    }
+  }
+
+  private fun quoted(value: String): String = value.replace("\\", "\\\\").replace("'", "\\'")
+
+  private fun channelHint(channel: EffectChannel): String =
+    localeManager.getRawMessage(
+      when (channel) {
+        EffectChannel.MELEE -> Message.MITIGATIONS_HINT_MELEE
+        EffectChannel.PROJECTILE -> Message.MITIGATIONS_HINT_PROJECTILE
+        EffectChannel.CRYSTAL -> Message.MITIGATIONS_HINT_CRYSTAL
+        EffectChannel.INCOMING -> Message.MITIGATIONS_HINT_INCOMING
+        EffectChannel.HEALING -> Message.MITIGATIONS_HINT_HEALING
+        EffectChannel.CANCEL -> Message.MITIGATIONS_HINT_CANCEL
+      }
+    )
+
+  private fun channelValue(channel: EffectChannel, value: Double): String =
+    if (channel == EffectChannel.CANCEL) {
+      String.format(Locale.US, "%.0f%%", value * PERCENT)
+    } else {
+      String.format(Locale.US, "%+.0f%%", (value - 1.0) * PERCENT)
+    }
+
+  private fun alerts(context: CommandContext<Sender>) {
+    val player = context.sender().player
+    if (player != null) {
+      alertManager.toggle(player, AlertType.MITIGATION, false)
+      return
+    }
+    val console = context.sender().nativeSender
+    alertManager.toggleConsoleAlerts(AlertType.MITIGATION)
+    val message =
+      if (alertManager.isConsoleAlertsEnabled(AlertType.MITIGATION)) {
+        AlertType.MITIGATION.enabledMessage
+      } else {
+        AlertType.MITIGATION.disabledMessage
+      }
+    messages.sendMessage(console, message)
+  }
+
+  private fun pendingText(state: MitigationState): String {
+    val left = state.onsetAtMillis - System.currentTimeMillis()
+    if (state.matched == null || state.matched === state.applied || left <= 0L) return ""
+    return localeManager
+      .getRawMessage(Message.MITIGATIONS_PENDING)
+      .replace("<rule>", MiniText.escape(state.matched?.id.orEmpty()))
+      .replace("<time>", TimeUtil.formatDuration(left, localeManager))
+  }
+
+  private fun skipText(reason: SkipReason?): String =
+    localeManager.getRawMessage(
+      when (reason) {
+        null -> Message.MITIGATIONS_SKIP_NONE
+        SkipReason.TURNED_OFF -> Message.MITIGATIONS_SKIP_TURNED_OFF
+        SkipReason.EXEMPT -> Message.MITIGATIONS_SKIP_EXEMPT
+        SkipReason.CHECKS_DISABLED -> Message.MITIGATIONS_SKIP_CHECKS_DISABLED
+        SkipReason.NO_MITIGATE -> Message.MITIGATIONS_SKIP_NO_MITIGATE
+        SkipReason.BEDROCK -> Message.MITIGATIONS_SKIP_BEDROCK
+        SkipReason.DISABLED_REGION -> Message.MITIGATIONS_SKIP_DISABLED_REGION
+        SkipReason.TOO_FEW_ANSWERS -> Message.MITIGATIONS_SKIP_TOO_FEW_ANSWERS
+      }
+    )
+
+  private fun clear(context: CommandContext<Sender>) {
+    val sender: CommandSender = context.sender().nativeSender
+    val target: Player = context["target"]
+    val shiroPlayer = playerDataManager.getPlayer(target)
+
+    if (shiroPlayer == null) {
+      messages.sendMessage(sender, Message.MITIGATIONS_NO_DATA)
+      return
+    }
+
+    shiroPlayer.mitigation.clearScore(System.currentTimeMillis())
+    runtime.clearFor(shiroPlayer)
+    messages.sendMessage(sender, Message.MITIGATIONS_CLEARED, "player", target.name)
+  }
+
+  private fun histogram(shiroPlayer: ShiroPlayer): String {
+    val shape = shiroPlayer.mitigation.shape()
+    if (shape.total == 0L) return "-"
+    return localeManager
+      .getRawMessage(Message.MITIGATIONS_HISTOGRAM)
+      .replace("<low-mark>", ScoreMath.LOW_TAIL_UNTIL.toString())
+      .replace("<high-mark>", ScoreMath.SPIKE_FROM.toString())
+      .replace("<low>", share(shape.low, shape.total))
+      .replace("<mid>", share(shape.middle, shape.total))
+      .replace("<high>", share(shape.high, shape.total))
+  }
+
+  private fun share(part: Long, total: Long): String = "${part * PERCENT / total}%"
+
+  private fun format(value: Double): String = String.format(Locale.US, "%.1f", value)
+}

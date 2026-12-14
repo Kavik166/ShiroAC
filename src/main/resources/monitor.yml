@@ -1,0 +1,297 @@
+# Не меняйте это значение вручную.
+config-version: 3
+
+update: 2
+storage:
+  per-player: true
+  # Загружать сохранённые настройки игрока асинхронно при входе, чтобы первый кадр
+  # не ждал базу данных.
+  prewarm-on-join: true
+
+limits:
+  # Максимум сессий монитора на сервере одновременно. 0 = без ограничений.
+  max-sessions: 32
+  # Максимум наблюдателей за одним игроком. 0 = без ограничений.
+  max-viewers-per-target: 0
+
+# Настройки для "/shiro monitor all" и "/shiro monitor suspicious".
+auto:
+  # Буфер, при котором игрок попадает в список подозрительных.
+  # -1 - взять порог оповещения основной модели из профиля сервера.
+  suspicious-buffer: -1
+  # Игрок остаётся в списке, пока буфер не упадёт ниже этой доли от значения выше.
+  exit-ratio: 0.8
+  # Как часто пересчитывается список наблюдаемых, в тиках.
+  refresh-ticks: 20
+  # Сколько тиков хранить данные выбывшего игрока, чтобы при возврате сохранился тренд.
+  linger-ticks: 60
+  # Сколько тиков после последнего удара игрок считается в бою. Такие игроки идут первыми.
+  combat-ticks: 100
+view:
+  update: 2
+  # Слот табло: 0 = таб, 1 = боковая панель, 2 = под ником.
+  slot: 2
+  rebind-ticks: 100
+  resync-ticks: 100
+  ping-refresh-ticks: 20
+  ping-bucket-ms: 10
+  position: "TEXT_DISPLAY" # TEXT_DISPLAY | ABOVE_NAME | BELOW_NAME
+  card:
+    header: "" # {name}
+    model: "<gray>{model}</gray>"
+    row: "<color:#C4B5FD>{label}</color>  <white>{prob}%</white>  <yellow>◆ {buffer}</yellow>"
+    single-row: "<color:#C4B5FD>{label}</color>  <white>{prob}%</white>"
+    bar: "{bar}  <white>{buffer}</white><gray> / {flag}</gray>"
+    footer: "" # {ping} {tier} {rule}
+    unavailable: "<gray>no data</gray>"
+    max-rows: 4
+    rotate-ticks: 60
+    buffer-decimals: 1
+    bar-cells: 10
+    bar-warn-at: 0.5
+    colors:
+      calm: "#A8A8A8"
+      warn: "#F0B429"
+      flag: "#FF6A3D"
+      empty: "#3A3A3A"
+  display:
+    offset: 0.7
+    background: default # default | none | #AARRGGBB
+    shadow: false
+    see-through: true
+    line-width: 1000
+  fallback:
+    prob: "--"
+    buffer: "--"
+  # Шаблоны ниже также принимают {tier}: NONE, LOW, MID или HIGH.
+  format:
+    prob-decimals: 0
+    buffer-decimals: 2
+  # {label_tag} - шаблон метки ниже, пустой, если ничего не обнаружено.
+  # BELOW_NAME рисует только строку под ником, ABOVE_NAME - префикс и суффикс.
+  template:
+    prefix: "<dark_gray>[</dark_gray><white>{prob}%</white>{label_tag}<dark_gray> • </dark_gray><yellow>{buffer}</yellow><dark_gray> • </dark_gray><aqua>{ping}ms</aqua><dark_gray>]</dark_gray> "
+    label: " <color:#C4B5FD>{label}</color>"
+    suffix: ""
+    below-title: "" # старый вариант: "% AI"
+    below: "<dark_gray>[</dark_gray><white>{prob}%</white>{label_tag}<dark_gray> • </dark_gray><yellow>{buffer}</yellow><dark_gray> • </dark_gray><aqua>{ping}ms</aqua><dark_gray>]</dark_gray>"
+defaults:
+  mode: compact           # compact | full
+  theme: calm             # calm | vivid | minimal
+  show-ping: true
+  show-dmg: true
+  show-trend: true
+  show-collect: true      # показывается только с правом shiro.monitor.collect
+  show-inference: true    # показывается только с правом shiro.monitor.collect
+  show-name: auto         # auto | always | never
+  # Один или несколько через запятую: actionbar | bossbar | sidebar | chat | tablist
+  output: actionbar
+  chat-style: live        # live | summary
+  # Какие модели показывать: all | primary (только основная) | id моделей через запятую.
+  # Если основной модели нет в списке, её место в строке занимает первая из списка.
+  # Игрок может изменить это командой "/shiro monitor models".
+  models: all
+behavior:
+  keep-length: true
+  show-neutral-when-hidden: true
+  keepalive-ticks: 20    # повторять неизменный action bar каждые N тиков (20 тиков = 1 секунда)
+  ping-refresh-ticks: 20 # как часто читать пинг цели
+  ping-bucket-ms: 10     # округлять пинг до N мс, чтобы не перерисовывать от дрожания
+  trend-decay-ticks: 100 # обнулять тренд через N тиков без изменения вероятности
+  # Однострочные выводы показывают одно обнаружение за раз и переключаются с таким интервалом.
+  # 0 - всегда самое сильное. Игрок может изменить это: "/shiro monitor label" и одно из
+  # auto, off, all или ключ метки: "all" показывает все обнаружения сразу, без переключения.
+  label-rotate-ticks: 40
+  neutral:
+    ping: "<gray>Ping --</gray>"
+    dmg: "<gray>Dmg 1.00x</gray>"
+    trend: "<gray>+0.00</gray>"
+  name:
+    max-length: 12
+    truncate-suffix: "…"
+  label:
+    # key или title. В однострочных выводах короткий ключ ("30% aim") читается лучше, чем
+    # полное название ("30% Aim Assist"). В просторных выводах всегда пишется полное название.
+    style: key
+    # Ограничение, чтобы длинное название не заняло всю строку.
+    max-length: 12
+    # Дополнять название и числа до ширины самой длинной метки. Шрифт пропорциональный,
+    # поэтому это выглядит как отступ, а не как ровная колонка.
+    keep-width: false
+format:
+  prob:
+    decimals: 0
+  trend:
+    decimals: 2
+    threshold: 0.0   # 0 = авто (по числу знаков после запятой)
+    hide-when-settled: true
+  buffer:
+    decimals: 2
+  ping:
+    min-width: 2
+  dmg:
+    decimals: 2
+    hide-when-default: true
+# Элементы: name, prob, trend, buffer, models, label, labels, ping, dmg, prob90, tier, score, rule,
+#         collect, inference, inference-errors
+# inference-errors - то же, что inference, но только пока проверка стоит (пауза, лимит, нет профиля).
+# models - остальные модели профиля, "Shiro v1 12% ◆ 2.10"; пусто, если модель одна.
+# prob и buffer - для выбранного обнаружения: {label_suffix} добавляет его название, "30% aim".
+# {model_prefix} ставит основную модель впереди, "Nano • 30%", только если моделей больше одной.
+# label - само название, принимает {position} (" 2/3") и {more} (" +2"); labels - все сразу.
+# rule - правило ослабления и сколько оно действует, например "blatant 2m19s".
+# tier - текущий уровень ослабления игрока: NONE, LOW, MID или HIGH.
+modes:
+  compact: [name, prob, buffer, models, collect, inference-errors]
+  full: [name, prob, buffer, models, score, ping, dmg, rule, collect, inference]
+# Где рисуется монитор. Игрок выбирает командой "/shiro monitor output <вид>".
+# Шаблоны ниже принимают три вида подстановок:
+#   {prob}     просто значение, без цвета
+#   {prob!}    то же значение в оформлении темы игрока
+#   {headline} вся строка из modes:<режим>, через разделитель темы
+# Если выводу нужно больше или меньше, чем в режиме, он собирает свой шаблон из элементов.
+outputs:
+  actionbar:
+    enabled: true
+    # -1 - взять behavior.keepalive-ticks. Положительное число - своё значение.
+    keepalive-ticks: -1
+    template: "{headline}"
+
+  bossbar:
+    enabled: true
+    title: "{headline}"
+    overlay: PROGRESS          # PROGRESS | NOTCHED_6 | NOTCHED_10 | NOTCHED_12 | NOTCHED_20
+    progress: prob             # prob | buffer | none
+    progress-buffer-max: 50.0  # значение буфера, при котором полоса полная (progress: buffer)
+    color: auto                # auto | PINK | BLUE | RED | GREEN | YELLOW | PURPLE | WHITE
+    max-bars: 3                # заодно ограничивает, сколько игроков можно смотреть сразу
+    overflow-template: "<gray>\u2026 and {count} more monitored</gray>"
+    color-thresholds:
+      yellow: 0.40
+      red: 0.75
+
+  sidebar:
+    enabled: true
+    slot: 1                    # 0 = таб, 1 = боковая панель, 2 = под ником
+    title: "<gradient:#8e9eab:#eef2f3>Shiro</gradient>"
+    reassert-ticks: 100        # заново занимать слот каждые N тиков; 0 - не занимать
+    drop-blank-lines: false
+    unavailable-line: "<gray>no data</gray>"
+    # Рисуется между двумя наблюдаемыми игроками. Пустая строка - просто пустая линия.
+    target-separator: ""
+    labels-title: "<gray>Buffer</gray>"
+    label-line: "<color:#C4B5FD>{label}</color>  <white>{prob}%</white>  <yellow>◆ {buffer}</yellow>"
+    no-labels-line: "<gray>Buffer</gray>  {buffer!}"
+    labels-overflow: "<dark_gray>… and {count} more</dark_gray>"
+    model-line: "<gray>Model</gray>   <white>{model}</white>"
+    # {models_block} превращается в эти строки для каждой модели, кроме основной.
+    models-block:
+      - ""
+      - "<gray>Model</gray>   <white>{model}</white>"
+      - "<gray>Prob</gray>    <bold><white>{prob}%</white></bold>"
+      - "<gray>Buffer</gray>  {buffer!}"
+    # Максимум 15 строк. Нужен Minecraft 1.20.3 или новее.
+    # {label_lines} превращается в labels-title и по одной label-line на метку, в каждой строке
+    # своя вероятность и буфер. Если меток нет - вместо этого no-labels-line.
+    lines:
+      - "<gray>Target</gray>  <white>{name}</white>"
+      - ""
+      - "{model_line}"
+      - "<gray>Prob</gray>    <bold><white>{prob}%</white></bold>"
+      - "{label_lines}"
+      - "{models_block}"
+      - ""
+      - "<gray>Ping</gray>    <white>{ping}ms</white>"
+      - "<gray>Dmg</gray>     <white>{dmg}x</white>"
+
+  chat:
+    enabled: true
+    # Когда у игрока chat-style "summary": одна итоговая строка раз в интервал.
+    summary:
+      interval-ticks: 200
+      skip-unchanged: true
+      template: "<prefix> {headline}"
+    # Когда у игрока chat-style "live": одна строка на каждый ответ AI.
+    live:
+      min-probability: 0.0
+      always-show-flagged: true
+      cooldown-ticks: 0
+      unknown-ping: "--"
+      # {ping} берётся с последнего кадра; сам ответ AI пинга не содержит.
+      # {label_hover} - label-hover ниже с подсказкой при наведении (буфер каждой метки).
+      # Строка и так называет обнаружение через {prob}, поэтому в шаблоне по умолчанию его нет.
+      label-hover: "<hover:show_text:'<gray>Buffer by detection:</gray> <white>{labels}</white>'>{label!}</hover>"
+      template: "<prefix> <white>{name}</white> <gray>\u00bb</gray> {prob!} <gray>\u2022</gray> {trend!} <gray>\u2022</gray> {buffer!}"
+      flagged-template: "<prefix> <red>\u26a0</red> <white>{name}</white> <gray>\u00bb</gray> {prob!} <gray>\u2022</gray> {trend!} <gray>\u2022</gray> {buffer!} <gray>\u2022</gray> {dmg!}"
+      # Используется вместо двух шаблонов выше, если игрок включил "/shiro monitor label all":
+      # все обнаружения со своей вероятностью и буфером в одной строке.
+      all-labels-template: "<prefix> <white>{name}</white> <gray>\u00bb</gray> <gray>{model_prefix}</gray>{labels!} <gray>\u2022</gray> {trend!}"
+      flagged-all-labels-template: "<prefix> <red>\u26a0</red> <white>{name}</white> <gray>\u00bb</gray> <gray>{model_prefix}</gray>{labels!} <gray>\u2022</gray> {trend!} <gray>\u2022</gray> {dmg!}"
+
+  tablist:
+    enabled: true
+    header: "<gradient:#8e9eab:#eef2f3>Shiro Monitor</gradient>"
+    # Пустые строки выбрасываются, поэтому модель без меток не оставляет пустой линии. Так же
+    # выбрасывается строка, повторяющая предыдущую (так бывает в режиме "label all").
+    footer:
+      - "{headline}"
+      - "{labels!}"
+
+theme:
+  calm:
+    name: "<gray>@{name}</gray>"
+    prob: "<gray>{model_prefix}</gray><bold><white>{prob}%</white></bold><color:#C4B5FD>{label_suffix}</color>"
+    trend: "<color:#86EFAC>{trend}</color>"
+    buffer: "<color:#FBBF24>◆ {buffer}</color>"
+    models: "{models}"
+    label: "<color:#C4B5FD>{label}</color><dark_gray>{position}</dark_gray>"
+    labels: "<gray>{labels}</gray>"
+    ping: "<color:#BFDBFE>Ping {ping}ms</color>"
+    dmg: "<color:#FECACA>Dmg {dmg}x</color>"
+    collect: "<color:#86EFAC>{status} ticks</color> <dark_gray>({label} w{windows} {elapsed})</dark_gray>"
+    inference: "<color:#93C5FD>inf {status}</color>"
+    inference-models: "<color:#93C5FD>{status}</color>"
+    inference-error: "<color:#F87171>err {status}</color>"
+    prob90: "<color:#F87171>90+ {prob90}</color>"
+    tier: "<color:#FBBF24>Mit {tier}</color>"
+    score: "<color:#FBBF24>◇ {score}</color>"
+    rule: "<color:#FBBF24>{rule}</color>"
+    sep: "<dark_gray> • </dark_gray>"
+  vivid:
+    name: "<gray>@{name}</gray>"
+    prob: "<gray>{model_prefix}</gray><bold><white>{prob}%</white></bold><color:#C4B5FD>{label_suffix}</color>"
+    trend: "<green>{trend}</green>"
+    buffer: "<yellow>◆ {buffer}</yellow>"
+    models: "{models}"
+    label: "<light_purple>{label}</light_purple><gray>{position}</gray>"
+    labels: "<gray>{labels}</gray>"
+    ping: "<aqua>Ping {ping}ms</aqua>"
+    dmg: "<red>Dmg {dmg}x</red>"
+    collect: "<white>{status} ticks</white> <gray>({label} w{windows} {elapsed})</gray>"
+    inference: "<aqua>inf {status}</aqua>"
+    inference-models: "<aqua>{status}</aqua>"
+    inference-error: "<red>err {status}</red>"
+    prob90: "<red>90+ {prob90}</red>"
+    tier: "<gold>Mit {tier}</gold>"
+    score: "<gold>◇ {score}</gold>"
+    rule: "<gold>{rule}</gold>"
+    sep: "<dark_gray> • </dark_gray>"
+  minimal:
+    name: "<gray>@{name}</gray>"
+    prob: "<gray>{model_prefix}</gray><white>{prob}%</white><gray>{label_suffix}</gray>"
+    trend: "<gray>{trend}</gray>"
+    buffer: "<yellow>◆ {buffer}</yellow>"
+    models: "{models}"
+    label: "<light_purple>{label}</light_purple><gray>{position}</gray>"
+    labels: "<gray>{labels}</gray>"
+    ping: "<gray>{ping}ms</gray>"
+    dmg: "<gray>{dmg}x</gray>"
+    collect: "<gray>{status} ticks</gray>"
+    inference: "<gray>inf {status}</gray>"
+    inference-models: "<gray>{status}</gray>"
+    inference-error: "<red>err {status}</red>"
+    prob90: "<gray>90+ {prob90}</gray>"
+    tier: "<gray>Mit {tier}</gray>"
+    score: "<gray>◇ {score}</gray>"
+    rule: "<gray>{rule}</gray>"
+    sep: "<dark_gray> • </dark_gray>"

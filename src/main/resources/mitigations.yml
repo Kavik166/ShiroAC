@@ -1,0 +1,158 @@
+# Ослабление подозреваемых (mitigations) Shiro
+# Copyright 2026 KaelusAI, DefineOutside and contributors, Licensed under GPLv3.
+
+# Не меняйте это значение вручную.
+config-version: 2
+
+enabled: true
+
+# Сохранять каждое применённое правило в базе для /shiro mitigations logs и истории.
+log: true
+
+skip:
+  bedrock: true
+  # follow-ai - те же отключённые регионы, что в ai.worldguard. Любое другое значение - регионы не учитываются.
+  regions: follow-ai
+
+# Каждое окно даёт очки: (step / sequence) * (logit(p) - logit(neutral)).
+score:
+  neutral: 0.20
+  clamp: [0.02, 0.96]
+  half-life-minutes: 20
+  range: [-6.0, 40.0]
+  # Сколько ответов модели нужно, прежде чем сработает правило.
+  min-answers: 5
+  # Простой съедает накопленное for-seconds: 0.5 - десять секунд простоя отнимают пять.
+  forget-rate: 0.5
+  persist:
+    enabled: true
+    ttl-hours: 72
+    cap-on-restore: 6.0
+
+# Срабатывает первое подходящее правило. Правило выше может прервать действующее ниже, нижнее ждёт.
+#
+#   level   - none, low, mid или high. Так уровень показывают API и монитор.
+#   when / until - условия начала / конца, комбинируются через all: [..], any: [..], not: {..}.
+#     Факты: score, buffer, probability, answers, online-seconds и два счётчика того, как
+#     часто игрока уже ослабляли: mitigated-sessions, mitigated-days.
+#     Каждый принимает above и below. probability принимает ещё for-seconds: секунды движения
+#     с оценкой выше порога, обнуляются одним ответом ниже него.
+#     buffer и probability принимают label: <имя>, чтобы смотреть одну метку, а не все.
+#     Только buffer принимает fold: sum - сложить все метки. Сумма растёт с числом меток
+#     модели, поэтому порог для двух меток - совсем другое правило для восьми.
+#   then    - melee, projectile, crystal - множитель наносимого урона, 0..1. incoming - множитель
+#             получаемого урона, 1..4, никогда не добивает. healing 0..1. cancel - доля
+#             ударов в ближнем бою, которые сервер выбрасывает, 0..1. Вместо чисел канал может
+#             принимать scale: { fact, from, to, <канал>: [при from, при to] }.
+#   timing  - delay-seconds (число или [мин, макс]), starts-in-combat, hold-seconds,
+#             release-jitter-seconds, max-seconds, max-answers. hold-seconds - минимум,
+#             оба max - потолки, они важнее условия until.
+rules:
+  # Пороги буфера имеют смысл только вместе с буфером модели из профиля сервера (config.toml бекенда).
+  - id: blatant
+    level: high
+    enabled: true
+    when:
+      any:
+        - all:
+            - probability: { above: 0.90, for-seconds: 6 }
+            - buffer: { above: 35.0 }
+        - score: { above: 32.0 }
+    until:
+      all:
+        - probability: { below: 0.75 }
+        - score: { below: 24.0 }
+    then:
+      melee: 0.20
+      crystal: 0.20
+      projectile: 0.35
+      incoming: 1.75
+      healing: 0.45
+      cancel: 0.35
+    timing:
+      delay-seconds: 0
+      starts-in-combat: true
+      hold-seconds: 60
+      release-jitter-seconds: 10
+
+  - id: strong
+    level: mid
+    enabled: true
+    when:
+      all:
+        - answers: { above: 40 }
+        - any:
+            - probability: { above: 0.80, for-seconds: 15 }
+            - all:
+                - probability: { above: 0.80, for-seconds: 10 }
+                - score: { above: 15.0 }
+            - score: { above: 28.0 }
+    until:
+      all:
+        - probability: { below: 0.60 }
+        - score: { below: 18.0 }
+    then:
+      melee: 0.35
+      crystal: 0.35
+      projectile: 0.50
+      incoming: 1.50
+      healing: 0.60
+      cancel: 0.20
+    timing:
+      delay-seconds: [5, 20]
+      starts-in-combat: true
+      hold-seconds: 90
+      release-jitter-seconds: 15
+
+  - id: sustained
+    level: mid
+    enabled: true
+    when:
+      all:
+        - answers: { above: 100 }
+        - score: { above: 15.0 }
+    until:
+      score: { below: 10.0 }
+    then:
+      melee: 0.60
+      crystal: 0.60
+      projectile: 0.75
+    timing:
+      delay-seconds: [15, 45]
+      starts-in-combat: false
+      hold-seconds: 120
+      release-jitter-seconds: 30
+
+  # Только показывает игрока в /shiro mitigations.
+  - id: watching
+    level: low
+    enabled: true
+    when:
+      all:
+        - score: { above: 8.0 }
+        - not: { probability: { above: 0.90 } }
+    until:
+      any:
+        - score: { below: 4.0 }
+        - probability: { above: 0.90 }
+    then: {}
+    timing:
+      delay-seconds: 0
+      starts-in-combat: true
+
+  # Без until: заканчивается на первом ответе ниже порога.
+  - id: tax
+    level: low
+    enabled: true
+    when:
+      probability: { above: 0.90 }
+    then:
+      scale:
+        fact: probability
+        from: 0.90
+        to: 0.96
+        melee: [0.95, 0.80]
+        crystal: [0.95, 0.80]
+        projectile: [0.97, 0.88]
+    timing:
+      starts-in-combat: true
