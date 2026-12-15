@@ -7,78 +7,63 @@
   <p>Бесплатный античит с открытым кодом и нейросетью для серверов Minecraft.</p>
 
   <p>
-    <a href="README.md">English</a>
+    <a href="https://shiro.mrizac.ru">Сайт и панель Shiro</a>
     ·
-    <a href="README.ru.md"><b>Русский</b></a>
-    ·
-    Сайт (скоро)
-    ·
-    Панель (скоро)
+    <a href="https://github.com/Kavik166/ShiroAC/releases">Скачать плагин</a>
     ·
     <a href="https://netrix.pw">Netrix</a>
   </p>
 
   <p>
     <a href="https://github.com/Kavik166/ShiroAC/actions/workflows/ci.yml">
-      <img alt="CI" src="https://github.com/Kavik166/ShiroAC/actions/workflows/ci.yml/badge.svg">
+      <img alt="Проверки сборки" src="https://github.com/Kavik166/ShiroAC/actions/workflows/ci.yml/badge.svg">
     </a>
     <img alt="Minecraft 1.21.11" src="https://img.shields.io/badge/Minecraft-1.21.11-3C8527?logo=minecraft&logoColor=white">
-    <img alt="Paper | Folia" src="https://img.shields.io/badge/Paper%20%7C%20Folia-supported-2F2F2F">
+    <img alt="Paper | Folia" src="https://img.shields.io/badge/Paper%20%7C%20Folia-1.21.11-2F2F2F">
     <a href="LICENSE">
-      <img alt="Лицензия GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
+      <img alt="Лицензия GPL-3.0" src="https://img.shields.io/badge/GNU-GPL--3.0-blue">
     </a>
-  </p>
-  <p>
-    <img alt="Built with Claude" src="https://img.shields.io/badge/Built%20with-Claude-D97757?logo=claude&logoColor=white">
-    <img alt="Built with Gemini" src="https://img.shields.io/badge/Built%20with-Gemini-8E75B2?logo=googlegemini&logoColor=white">
   </p>
 </div>
 
-Сопровождение ShiroAC — [Kavik166](https://github.com/Kavik166)
-
-[Скачать Shiro 1.0.0](https://github.com/Kavik166/ShiroAC/releases/download/v1.0.0/Shiro-1.0.0.jar) · Paper/Folia 1.21.11 · Java 21
+**Команда ShiroAC** · [Kavik166](https://github.com/Kavik166) — сопровождение проекта · [Scaflinn12](https://github.com/Scaflinn12) — участник команды
 
 ## Что такое Shiro
 
-Shiro — боевой античит с открытым кодом для серверов Minecraft. Нейросеть смотрит, как игрок ведёт
-мышь вокруг каждого удара, и находит KillAura и аимботы.
+Shiro — античит с открытым кодом для Minecraft. Нейросеть анализирует движения прицела до и после удара, чтобы обнаруживать KillAura и автоматическое наведение.
 
-## Важно перед установкой
+## Установка
 
-AI-проверка Shiro работает на **вашем собственном бекенде Shiro** — без чужого облака, лимитов и подписок.
-Укажите плагину адрес бекенда и ключ API:
+Для сборки и запуска нужны Java 21 и сервер Paper или Folia 1.21.11.
+
+1. Скачайте [последнюю версию Shiro](https://github.com/Kavik166/ShiroAC/releases) или соберите JAR из исходников.
+2. Поместите JAR в папку `plugins/` и запустите сервер. Плагин создаст папку `plugins/Shiro/`.
+3. Откройте [панель Shiro](https://shiro.mrizac.ru), создайте сервер и нажмите «Сгенерировать код».
+4. Выполните в игре `/shiro connect КОД`, подставив полученный код. Плагин сохранит адрес и ключ автоматически.
+
+## Подключение к серверу Shiro
+
+В новых конфигурациях этой версии уже указан сервер Shiro. Если вы обновляете плагин, проверьте адрес в `plugins/Shiro/config.yml`. При ручной настройке замените `API-KEY` своим ключом и выполните `/shiro reload`.
 
 ```yaml
 ai:
   enabled: true
-  server: "https://ваш-бекенд/v2/inference"   # или http://127.0.0.1:8000/v2/inference на той же машине
-  api-key: "shiro_..."
+  server: "https://shiro.mrizac.ru/v2/inference"
+  api-key: "API-KEY"
+
+connect:
+  panel-url: "https://shiro.mrizac.ru"
 ```
 
-Бекенд использует модель **Nano** (0,07% ложных срабатываний на окно при пороге 0,9) и может параллельно
-крутить вашу собственную модель в теневом режиме.
+Настройки, сохранённые через `/shiro connect`, имеют приоритет над адресом и ключом в YAML. Не публикуйте ключ или код подключения. Если используете собственный сервер обработки, укажите его полный адрес с путём `/v2/inference`.
 
-Если бекенда пока нет, выключите AI-проверку (`ai.enabled: false`).
+## Загрузка через PlugMan
 
-## Требования
-
-- Сервер Paper или Folia **1.21.11** (Java 21)
-- JDK 21 или новее для сборки из исходников
-- Запущенный бекенд Shiro для AI-проверки
-
-## Установка
-
-1. Скачайте последний `Shiro-<версия>.jar` из [Releases](https://github.com/Kavik166/ShiroAC/releases).
-2. Положите его в папку `plugins/` сервера.
-3. Запустите сервер один раз, чтобы Shiro создал свои конфиги.
-4. Укажите `ai.server` и `ai.api-key` в `plugins/Shiro/config.yml`.
-5. При необходимости настройте хранилище: по умолчанию SQLite, поддерживаются MySQL и MariaDB.
-6. Если стоит WorldGuard, отдельные регионы можно исключить из AI-проверки.
-7. Выполните `/shiro reload`. В консоли появится `[AI] Model profile none -> ...: Nano, primary Nano`.
+В сборке 1.0.1 со встроенным PacketEvents исправлено падение при `/plugman load Shiro`, когда для подключённого игрока ещё нет данных PacketEvents. Если игрок остался без проверки, попросите его перезайти. Для первой регистрации флага WorldGuard `shiro-checks` может понадобиться полный перезапуск сервера.
 
 ## Конфигурационные файлы
 
-- [`config.yml`](src/main/resources/config.yml): бекенд AI, база данных, Redis и сетевые оповещения, пакеты
+- [`config.yml`](src/main/resources/config.yml): подключение к нейросети, база данных, Redis и сетевые оповещения, пакеты
 - [`monitor.yml`](src/main/resources/monitor.yml): выводы, лимиты, темы и форматирование `/shiro monitor` и `/shiro view`
 - [`punishments.yml`](src/main/resources/punishments.yml): лестница наказаний
 - [`mitigations.yml`](src/main/resources/mitigations.yml): ослабление ударов подозреваемых игроков
@@ -90,12 +75,13 @@ ai:
 
 | Команда | Что делает |
 | --- | --- |
+| `/shiro connect <код>` | Связать сервер с панелью Shiro |
 | `/shiro alerts` | Включить/выключить оповещения о нарушениях |
-| `/shiro suspicious <list\|top\|flagged>` | Подозрительные и уже флаганутые игроки онлайн |
+| `/shiro suspicious <list\|top\|flagged>` | Список подозрительных игроков и игроков с нарушениями |
 | `/shiro profile <игрок>` | Профиль игрока вживую |
 | `/shiro monitor <игрок>` | Данные AI по игроку в реальном времени |
 | `/shiro monitor add\|remove\|clear` | Следить за несколькими игроками сразу |
-| `/shiro monitor output <вид>` | Где рисовать монитор: action bar, боссбар, боковая панель, чат, таб |
+| `/shiro monitor output <вид>` | Выбор места для вывода показателей |
 | `/shiro view` | Режим наблюдения за игроками рядом |
 | `/shiro logs [страница]` | Последние нарушения |
 | `/shiro history <игрок> [страница]` | История нарушений игрока |
@@ -113,15 +99,7 @@ cd ShiroAC
 ./gradlew shadowJar
 ```
 
-Готовый jar: `build/libs/Shiro-<версия>.jar`.
-
-## Сделано с помощью ИИ
-
-Shiro создан с помощью ИИ-ассистентов:
-
-- **Claude** (Anthropic) — протокол бекенда, самостоятельный хостинг, обучение моделей и переименование
-- **Gemini** (Google)
-- **[ChatGPT (Codex)](https://github.com/codex)** (OpenAI) — подготовил репозиторий GitHub и опубликовал Shiro 1.0.0.
+Готовый JAR находится в `build/libs/Shiro-<версия>.jar`.
 
 ## Авторы и лицензия
 

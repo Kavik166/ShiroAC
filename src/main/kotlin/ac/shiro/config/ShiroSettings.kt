@@ -66,7 +66,7 @@ data class ShiroSettings(
         ai = connection(config, credentials, warn),
         localAi =
           LocalAiSettings(split, names, ModelOverride.parse(config.node("ai.models")), generation),
-        panelUrl = config.getString("connect.panel-url", "https://mrizac.ru"),
+        panelUrl = config.getString("connect.panel-url", "https://shiro.mrizac.ru"),
         telemetry = TelemetrySettings.read(config),
         collect = CollectWindow.read(config),
         buffer = PersistentBufferSettings.read(config, warn),

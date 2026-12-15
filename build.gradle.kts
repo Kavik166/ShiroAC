@@ -1,6 +1,7 @@
 import net.minecrell.pluginyml.bukkit.BukkitPluginDescription.Permission
 import org.gradle.api.file.DuplicatesStrategy
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import tasks.PacketEventsLateLoad
 import tasks.PrintFilePathTask
 import versioning.BuildConfig
 
@@ -17,7 +18,7 @@ BuildConfig.init(project)
 
 group = "ac.shiro"
 
-version = (findProperty("shiroVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.0"
+version = (findProperty("shiroVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.1"
 
 repositories {
   mavenCentral()
@@ -122,6 +123,10 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 tasks.jar { archiveClassifier.set("thin") }
 
 tasks.shadowJar {
+  if (BuildConfig.shadePE) {
+    val outputJar = archiveFile
+    doLast { PacketEventsLateLoad.patch(outputJar.get().asFile.toPath()) }
+  }
   archiveBaseName.set(rootProject.name)
   archiveClassifier.set("")
   if (!BuildConfig.shadePE) {
@@ -232,7 +237,7 @@ bukkit {
   version = project.version.toString()
   apiVersion = "1.13"
   authors = listOf("Shiro")
-  website = "скоро"
+  website = "https://shiro.mrizac.ru"
   foliaSupported = true
   if (!BuildConfig.shadePE) {
     depend = listOf("packetevents")

@@ -1,4 +1,4 @@
-name: Release
+name: Публикация
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   release:
-    name: Verify & Publish
+    name: Проверка и публикация
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -26,7 +26,7 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
 
-      - name: Resolve version
+      - name: Определение версии
         id: version
         run: |
           tag="${{ github.event.inputs.tag || github.ref_name }}"
@@ -37,50 +37,50 @@ jobs:
             *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
 
-      - name: Set up JDK 21
+      - name: Установка JDK 21
         uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
         with:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Setup Gradle
+      - name: Настройка Gradle
         uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
-      - name: Check code style
+      - name: Проверка оформления кода
         run: ./gradlew spotlessCheck
 
-      - name: Run Detekt
+      - name: Запуск Detekt
         run: ./gradlew detekt
 
-      - name: Run tests
+      - name: Запуск тестов
         run: ./gradlew test
 
-      - name: Run container-backed tests
+      - name: Тесты в контейнерах
         run: ./gradlew --no-daemon containerTest
 
-      - name: Build shaded JAR
+      - name: Сборка JAR с зависимостями
         run: ./gradlew shadowJar -PshiroVersion=${{ steps.version.outputs.number }}
 
-      - name: Resolve shaded JAR path
+      - name: Определение пути к JAR с зависимостями
         id: shaded-jar
         run: |
           path=$(./gradlew -q printShadowJarPath \
             -PshiroVersion=${{ steps.version.outputs.number }})
           echo "path=$path" >> "$GITHUB_OUTPUT"
 
-      - name: Build unbundled JAR
+      - name: Сборка без встроенного PacketEvents
         run: |
           ./gradlew shadowJar -PshadePE=false \
             -PshiroVersion=${{ steps.version.outputs.number }}
 
-      - name: Resolve unbundled JAR path
+      - name: Определение пути к JAR без PacketEvents
         id: unbundled-jar
         run: |
           path=$(./gradlew -q printShadowJarPath -PshadePE=false \
             -PshiroVersion=${{ steps.version.outputs.number }})
           echo "path=$path" >> "$GITHUB_OUTPUT"
 
-      - name: Create GitHub Release
+      - name: Публикация версии на GitHub
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ steps.version.outputs.tag }}

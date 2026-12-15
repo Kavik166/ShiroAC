@@ -1,46 +1,28 @@
-# Contributing to Shiro
+# Как участвовать в разработке Shiro
 
-## Before you open a pull request
+## Перед отправкой изменений
 
-Format first, then run the three checks CI runs. `test` and `detekt` have to be separate calls - a
-combined one fails while Gradle recomputes the task graph.
+Отформатируйте код и запустите проверки в том же порядке, что и на GitHub. Выполняйте `test` и `detekt` по отдельности. При совместном запуске возможна ошибка пересчёта графа задач Gradle.
 
 ```bash
 ./gradlew spotlessApply
-```
-
-```bash
 ./gradlew test --rerun-tasks
-```
-
-```bash
 ./gradlew detekt --rerun-tasks
-```
-
-```bash
 ./gradlew --no-daemon containerTest
 ```
 
-`containerTest` needs Docker: it runs the database migrations against a real MariaDB.
+Для `containerTest` нужен Docker. Этот тест проверяет миграции на настоящей базе MariaDB.
 
-## Style
+## Оформление кода
 
-The formatter decides layout - run `spotlessApply` and take what it gives.
+Используйте форматирование `spotlessApply`. В комментариях объясняйте неочевидные ограничения API, условия работы кода и причины обхода ошибок сторонних библиотек.
 
-Comments are the exception rather than the rule. Write one when the *why* is not obvious from the
-code: a hidden API constraint, a counter-intuitive invariant, a workaround for someone else's bug.
-Do not restate what the line already says.
+В заголовке коммита опишите конкретное изменение по правилам Conventional Commits. Пример — `fix(mitigation): учитывать снаряды при запуске`.
 
-Commit subjects follow Conventional Commits and describe the change, not the goal:
-`fix(mitigation): stamp projectiles through the vanilla launch event`, not
-`fix: make projectiles work`.
+## Изменения базы данных
 
-## Changing the database
+Для каждой миграции добавьте два файла с одним номером версии в `src/main/resources/db/migration/sqlite` и `src/main/resources/db/migration/mysql`. Опубликованные миграции оставляйте без изменений. Исправления вносите новой миграцией.
 
-Migrations live in `src/main/resources/db/migration/{sqlite,mysql}` and come in pairs - one file per
-dialect, same version number. A released migration is frozen: once a version has shipped, change it
-only by adding a new one on top.
+## Сообщения о проблемах безопасности
 
-## Reporting a security issue
-
-Do not open a public issue - write to the maintainer directly instead.
+Сообщайте об уязвимостях напрямую сопровождающему проекта. Не публикуйте подробности в открытых обсуждениях.

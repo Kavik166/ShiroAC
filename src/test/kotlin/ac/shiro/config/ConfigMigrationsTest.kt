@@ -256,7 +256,7 @@ class ConfigMigrationsTest {
     )
     runMigration(userFile)
     val merged = userFile.readText()
-    assertContains(merged, "https://mrizac.ru/v2/inference")
+    assertContains(merged, "https://shiro.mrizac.ru/v2/inference")
     assertFalse(merged.contains("api.shiro.ac/v1/inference"))
   }
 
