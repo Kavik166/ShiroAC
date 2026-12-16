@@ -19,6 +19,7 @@ package ac.shiro
 
 import ac.shiro.di.shiroModules
 import ac.shiro.integration.ShiroFlags
+import ac.shiro.packet.ProtocolLibAttacks
 import java.sql.DriverManager
 import java.util.logging.Level
 import org.bukkit.plugin.java.JavaPlugin
@@ -26,6 +27,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 
 class Shiro : JavaPlugin() {
+  private var protocolBridge: AutoCloseable? = null
   private var core: ShiroCore? = null
   private val packetEventsLoader = PacketEventsLoader(this)
   private var packetEventsLoadFailure: Throwable? = null
@@ -57,6 +59,17 @@ class Shiro : JavaPlugin() {
     val koinApp = startKoin { modules(shiroModules(this@Shiro, packetEventsLoader)) }
     core = koinApp.koin.get()
     core?.enable()
+    val protocol = server.pluginManager.getPlugin("ProtocolLib")
+    if (protocol?.isEnabled == true && config.getBoolean("protocol-lib.enabled", true)) {
+      runCatching {
+          ProtocolLibAttacks.install(this, protocol, koinApp.koin.get(), koinApp.koin.get())
+        }
+        .onSuccess {
+          protocolBridge = it
+          logger.info("Shiro: ProtocolLib handles USE_ENTITY attacks")
+        }
+        .onFailure { logger.log(Level.WARNING, "Using PacketEvents instead of ProtocolLib", it) }
+    }
   }
 
   private fun handleEnableFailure(failure: Throwable) {
@@ -71,6 +84,8 @@ class Shiro : JavaPlugin() {
     }
     runtimeStopped = true
 
+    runCatching { protocolBridge?.close() }
+    protocolBridge = null
     runCatching { core?.disable() }
     core = null
     runCatching { stopKoin() }

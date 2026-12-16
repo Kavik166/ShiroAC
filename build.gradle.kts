@@ -18,7 +18,7 @@ BuildConfig.init(project)
 
 group = "ac.shiro"
 
-version = (findProperty("shiroVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.1"
+version = (findProperty("shiroVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.2"
 
 repositories {
   mavenCentral()
@@ -33,6 +33,7 @@ repositories {
 dependencies {
   // Bukkit APIs
   compileOnly(libs.paper.api)
+  compileOnly("net.dmulloy2:ProtocolLib:5.4.0") { isTransitive = false }
   compileOnly(libs.worldguard)
   compileOnly(libs.floodgate.api)
 

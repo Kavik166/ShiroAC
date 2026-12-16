@@ -4,6 +4,11 @@
 # Не меняйте это значение вручную.
 config-version: 6
 
+# Использовать ProtocolLib для пакетов USE_ENTITY, если он установлен.
+# Для смены режима перезапустите Shiro.
+protocol-lib:
+  enabled: true
+
 # Язык сообщений: en, ru
 locale: "ru"
 

@@ -40,7 +40,10 @@ class ClientActions(
   private val scheduler: SchedulerService,
   private val databaseManager: DatabaseManager,
 ) {
+  @Volatile var protocolActive: (() -> Boolean)? = null
+
   fun onInteract(event: PacketReceiveEvent, player: ShiroPlayer) {
+    if (protocolActive?.invoke() == true) return
     val interact = WrapperPlayClientInteractEntity(event)
     if (interact.action == WrapperPlayClientInteractEntity.InteractAction.ATTACK) {
       attack(interact.entityId, player)
@@ -88,7 +91,7 @@ class ClientActions(
     }
   }
 
-  private fun attack(targetId: Int, player: ShiroPlayer) {
+  fun attack(targetId: Int, player: ShiroPlayer) {
     if (targetId == player.entityId) return
     val target = player.compensatedEntities.getEntity(targetId)
     val tracking = player.tracking
