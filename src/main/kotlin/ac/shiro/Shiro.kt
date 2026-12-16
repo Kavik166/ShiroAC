@@ -17,6 +17,7 @@
  */
 package ac.shiro
 
+import ac.shiro.config.ConfigManager
 import ac.shiro.di.shiroModules
 import ac.shiro.integration.ShiroFlags
 import ac.shiro.packet.ProtocolLibAttacks
@@ -60,7 +61,9 @@ class Shiro : JavaPlugin() {
     core = koinApp.koin.get()
     core?.enable()
     val protocol = server.pluginManager.getPlugin("ProtocolLib")
-    if (protocol?.isEnabled == true && config.getBoolean("protocol-lib.enabled", true)) {
+    if (protocol?.isEnabled != true) return
+    val settings = koinApp.koin.get<ConfigManager>().config
+    if (settings.getBoolean("protocol-lib.enabled", true)) {
       runCatching {
           ProtocolLibAttacks.install(this, protocol, koinApp.koin.get(), koinApp.koin.get())
         }
