@@ -25,14 +25,50 @@ package ac.shiro.packet
 import ac.shiro.player.ShiroPlayer
 import com.github.retrooper.packetevents.PacketEvents
 import com.github.retrooper.packetevents.event.PacketSendEvent
+import com.github.retrooper.packetevents.netty.buffer.ByteBufHelper
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBlockChange
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerChunkData
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerMultiBlockChange
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerUnloadChunk
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.logging.Logger
 
 internal object WorldReplication {
+  private val warned = AtomicBoolean()
+
+  // PacketEvents can fail inside ListPalette before a column is available.
+  // Keep the original outgoing bytes and discard any stale copy of this column.
+  internal inline fun <T> readColumn(event: PacketSendEvent, player: ShiroPlayer, read: () -> T): T? {
+    val buf = event.byteBuf
+    val start = ByteBufHelper.readerIndex(buf)
+    val previous = event.lastUsedWrapper
+    return try {
+      read()
+    } catch (failure: IndexOutOfBoundsException) {
+      event.lastUsedWrapper = previous
+      ByteBufHelper.readerIndex(buf, start)
+      if (ByteBufHelper.readableBytes(buf) >= 2 * Int.SIZE_BYTES) {
+        val header = ByteBufHelper.duplicate(buf)
+        player.compensatedWorld.onChunkUnload(
+          ByteBufHelper.readInt(header),
+          ByteBufHelper.readInt(header),
+        )
+      }
+      warnOnce(failure)
+      null
+    }
+  }
+
+  internal fun warnOnce(failure: IndexOutOfBoundsException) {
+    if (warned.compareAndSet(false, true)) {
+      Logger.getLogger("Shiro").warning(
+        "Skipped unreadable chunk data (${failure.message}). Further chunk warnings suppressed."
+      )
+    }
+  }
+
   fun onChunk(event: PacketSendEvent, player: ShiroPlayer) {
-    val col = WrapperPlayServerChunkData(event).column
+    val col = readColumn(event, player) { WrapperPlayServerChunkData(event).column } ?: return
     val sections = col.chunks ?: return
     player.compensatedWorld.onChunkLoad(col.x, col.z, sections)
   }
