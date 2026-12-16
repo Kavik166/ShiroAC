@@ -132,7 +132,7 @@ class DetectionState(private val configManager: ConfigManager) {
   fun leadingLabelName(model: ModelSpec): String {
     val catalog = configManager.labelCatalog
     val own = detections.snapshot().filterKeys { it.model == model.id }.mapKeys { address(it.key) }
-    return catalog.leading(own)?.let(catalog::displayName) ?: ""
+    return catalog.leading(own)?.let(catalog::alertLabel) ?: ""
   }
 
   fun restoreBuffer(value: Double) = restoreLabelBuffer(LabelKey.UNATTRIBUTED, value)

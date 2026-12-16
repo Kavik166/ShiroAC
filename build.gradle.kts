@@ -18,7 +18,7 @@ BuildConfig.init(project)
 
 group = "ac.shiro"
 
-version = (findProperty("shiroVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.5"
+version = (findProperty("shiroVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.6"
 
 repositories {
   mavenCentral()

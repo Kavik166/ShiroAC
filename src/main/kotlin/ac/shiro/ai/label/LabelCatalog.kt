@@ -39,6 +39,14 @@ class LabelCatalog(
     }
   }
 
+  // Suspicion alerts already render the triggering model in a separate placeholder.
+  fun alertLabel(key: String): String {
+    val address = DetectionKey.parseAddress(key)
+    if (LabelKey.isReserved(address?.label ?: key)) return ""
+    return if (address != null && address.model != profile()?.primary?.id) ownName(key)
+    else primaryName(address?.label ?: key)
+  }
+
   fun ownerTitle(key: String): String? {
     val address = DetectionKey.parseAddress(key) ?: return null
     val current = profile()

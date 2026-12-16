@@ -62,6 +62,17 @@ class LabelCatalogTest {
     StreamProfile(1, emptyList(), 1, 512, listOf(primary, second), primary, 0, "")
 
   @Test
+  fun `suspicion alerts keep only the label when the model is printed separately`() {
+    val catalog = catalog(local = mapOf("x" to "Mine"), profile = profile)
+
+    assertEquals("", catalog.alertLabel("c/" + LabelKey.UNATTRIBUTED))
+    assertEquals("", catalog.alertLabel(LabelKey.UNATTRIBUTED))
+    assertEquals("Ex", catalog.alertLabel("c/x"))
+    assertEquals("Mine", catalog.alertLabel("a/x"))
+    assertEquals("Mine", catalog.alertLabel("x"))
+  }
+
+  @Test
   fun `a label of a second model reads as the model and the label`() {
     val catalog = catalog(fromServer = primary.labelTitles, profile = profile)
 
