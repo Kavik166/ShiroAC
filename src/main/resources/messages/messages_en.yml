@@ -295,7 +295,7 @@ exempt:
 suspicious:
   alerts-enabled: "<prefix> <color:#eef2f3>Suspicious Player Alerts</color> <color:#a8ff78>enabled</color>."
   alerts-disabled: "<prefix> <color:#eef2f3>Suspicious Player Alerts</color> <color:#ff4b2b>disabled</color>."
-  alert-triggered: "<prefix> <color:#ff416c>Player</color> <white><player></white> <color:#ff416c>is suspicious</color> <dark_gray>|</dark_gray> <color:#ff4b2b><buffer></color> <gray><label></gray>"
+  alert-triggered: "<prefix> <color:#ff416c>Player</color> <white><player></white> <color:#ff416c>is suspicious</color> <dark_gray>|</dark_gray> <white><model></white> <dark_gray>|</dark_gray> <color:#ff4b2b><buffer></color> <gray><label></gray>"
   list-empty: "<prefix> <gray>No players are currently flagged as suspicious.</gray>"
   list-header: "<gradient:#ff416c:#ff4b2b>--- Suspicious Players (<count>) ---</gradient>"
   list-entry: "<color:#f6d365> \u25B6 <player>:</color> <gray>Buffer:</gray> <color:#ff4b2b><buffer></color> <dark_gray>|</dark_gray> <gray>Mitigation:</gray> <color:#FBBF24><level></color> <gray>(<score>)</gray> <dark_gray>|</dark_gray> <gray>Ping:</gray> <white><ping>ms</white>"

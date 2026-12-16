@@ -161,9 +161,15 @@ class OutcomeDispatcher(
   }
 
   private fun alertSuspicious(outcome: Outcome) {
+    val template = services.messages.rawMessage(Message.SUSPICIOUS_ALERT_TRIGGERED)
+    val text =
+      if ("<model>" in template) template
+      else "$template <dark_gray>|</dark_gray> <white><model></white>"
     services.alertManager.send(
-      services.messages.getMessage(
-        Message.SUSPICIOUS_ALERT_TRIGGERED,
+      services.messages.format(
+        text,
+        "model",
+        outcome.model.title.ifBlank { outcome.model.id },
         "player",
         shiroPlayer.player.name,
         "buffer",
