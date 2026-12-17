@@ -228,6 +228,7 @@ object ProfileParser {
       buffer = buffer ?: UNUSABLE_BUFFER,
       mitigationWeight = weight,
       role = role,
+      historyTicks = node.path("history_ticks").asInt(0).coerceIn(0, 100),
     )
   }
 

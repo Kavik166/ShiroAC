@@ -52,6 +52,7 @@ import ac.shiro.command.commands.admin.AlertsCommand
 import ac.shiro.command.commands.admin.BrandsCommand
 import ac.shiro.command.commands.admin.BufferCommand
 import ac.shiro.command.commands.admin.CollectCommand
+import ac.shiro.command.commands.admin.DummyCommand
 import ac.shiro.command.commands.admin.ConnectCommand
 import ac.shiro.command.commands.admin.EditorCommand
 import ac.shiro.command.commands.admin.ExemptCommand
@@ -152,6 +153,7 @@ import ac.shiro.punishment.PunishmentManager
 import ac.shiro.punishment.cloud.PunishmentSync
 import ac.shiro.region.RegionProvider
 import ac.shiro.scheduler.SchedulerService
+import ac.shiro.training.TrainingDummies
 import ac.shiro.sender.Sender
 import ac.shiro.sender.SenderFactory
 import ac.shiro.server.AIServerProvider
@@ -237,6 +239,7 @@ private fun coreModule(plugin: Shiro) = module {
   singleOf(::ExemptManager)
   singleOf(::DatasetUploader)
   singleOf(::CollectManager)
+  singleOf(::TrainingDummies)
   singleOf(::PersistentBufferService)
   singleOf(::WorldGuardManager)
   single<RegionProvider> { get<WorldGuardManager>() }
@@ -333,6 +336,7 @@ private fun adminCommandsModule() = module {
   singleOf(::BrandsCommand).bind<ShiroCommand>()
   singleOf(::ConnectCommand).bind<ShiroCommand>()
   singleOf(::CollectCommand).bind<ShiroCommand>()
+  singleOf(::DummyCommand).bind<ShiroCommand>()
   singleOf(::EditorCommand).bind<ShiroCommand>()
   singleOf(::MitigationsCommand).bind<ShiroCommand>()
   singleOf(::SetupCommand).bind<ShiroCommand>()

@@ -127,7 +127,7 @@ object BoundingBoxSize {
   private fun getHeightBase(entity: PacketEntity): Float {
     val type = entity.type
     return when {
-      type == EntityTypes.PLAYER -> playerPoseHeight(entity.pose)
+      type == EntityTypes.PLAYER || type == EntityTypes.MANNEQUIN -> playerPoseHeight(entity.pose)
       type == EntityTypes.ZOMBIE ||
         type == EntityTypes.ZOMBIE_VILLAGER ||
         type == EntityTypes.HUSK ||

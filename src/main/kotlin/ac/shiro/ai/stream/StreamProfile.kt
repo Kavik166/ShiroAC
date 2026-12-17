@@ -73,6 +73,7 @@ data class ModelSpec(
   val mitigationWeight: Double,
   val role: ModelRole,
   val inert: String? = null,
+  val historyTicks: Int = 0,
 ) {
   val singleHead: Boolean
     get() = labels.isEmpty()
@@ -87,7 +88,9 @@ data class ModelSpec(
     get() = if (schedule == Schedule.ATTACK) step else stride
 
   val closeHorizon: Int
-    get() = if (schedule == Schedule.ATTACK) post else window
+    // Keep this player's key while a contextual model can still use the last hit.
+    // Window boundaries and dispatch deadlines remain unchanged.
+    get() = if (schedule == Schedule.ATTACK) maxOf(post, historyTicks + 1) else window
 
   val displayTitle: String
     get() = shortTitle ?: title

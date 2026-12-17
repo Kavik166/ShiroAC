@@ -134,6 +134,14 @@ setup:
   awaiting-link: "<prefix> <gray>Waiting for the server to be approved in the panel.</gray>"
   claim-failed: "<prefix> <color:#ff4b2b>That code did not work:</color> <white><reason></white>"
 
+dummy:
+  spawned: "<prefix> <white>Training dummy spawned for 10 minutes.</white> <gray>Use /shiro dummy remove to end training.</gray>"
+  exists: "<prefix> <gray>You already have a dummy. Use /shiro dummy remove first.</gray>"
+  removed: "<prefix> <gray>Dummy removed. Total hits — <white><hits></white>.</gray>"
+  missing: "<prefix> <gray>No active dummy. Use /shiro dummy to spawn one.</gray>"
+  blocked: "<prefix> <gray>Could not spawn the dummy. Stand on flat ground with clear space ahead.</gray>"
+  name: "Dummy · Hits"
+
 datacollect:
 collect:
   details-required: "<prefix> <color:#ff4b2b>Details are required for LEGIT and CHEAT types.</color>"
@@ -348,6 +356,7 @@ help:
   - " <color:#00b4db>/<command> history <player> [page]</color> <gray>- View a player's violation history</gray>"
   - " <color:#00b4db>/<command> logs [page]</color> <gray>- View recent violations</gray>"
   - " <color:#00b4db>/<command> stats</color> <gray>- View server statistics</gray>"
+  - " <color:#00b4db>/<command> dummy [remove]</color> <gray>- Spawn or remove a training dummy</gray>"
   - " <color:#00b4db>/<command> dc <start|stop|cancel|status></color> <gray>- Manage data collection sessions</gray>"
   - " <color:#00b4db>/<command> punish reset <player></color> <gray>- Reset all of a player's violation levels</gray>"
   - " <color:#00b4db>/<command> exempt</color> <gray>- Exempt a player from checks</gray>"

@@ -134,6 +134,14 @@ setup:
   awaiting-link: "<prefix> <gray>Ждём подтверждения сервера в панели.</gray>"
   claim-failed: "<prefix> <color:#ff4b2b>Код не сработал:</color> <white><reason></white>"
 
+dummy:
+  spawned: "<prefix> <white>Манекен создан на 10 минут.</white> <gray>Убрать его можно командой /shiro dummy remove.</gray>"
+  exists: "<prefix> <gray>У вас уже есть манекен. Уберите его командой /shiro dummy remove.</gray>"
+  removed: "<prefix> <gray>Манекен убран. Ударов за тренировку — <white><hits></white>.</gray>"
+  missing: "<prefix> <gray>У вас нет манекена. Создайте его командой /shiro dummy.</gray>"
+  blocked: "<prefix> <gray>Не удалось создать манекен. Встаньте на ровную площадку и освободите место перед собой.</gray>"
+  name: "Манекен · Удары"
+
 datacollect:
 collect:
   details-required: "<prefix> <color:#ff4b2b>Требуется указать детали для типов LEGIT и CHEAT.</color>"
@@ -348,6 +356,7 @@ help:
   - " <color:#00b4db>/<command> history <player> [page]</color> <gray>- Просмотреть историю нарушений игрока</gray>"
   - " <color:#00b4db>/<command> logs [page]</color> <gray>- Просмотр недавних нарушений</gray>"
   - " <color:#00b4db>/<command> stats</color> <gray>- Просмотр статистики сервера</gray>"
+  - " <color:#00b4db>/<command> dummy [remove]</color> <gray>- Создать или убрать тренировочного манекена</gray>"
   - " <color:#00b4db>/<command> dc <start|stop|cancel|status></color> <gray>- Управление сбором данных</gray>"
   - " <color:#00b4db>/<command> punish reset <player></color> <gray>- Сбросить все уровни нарушений игрока</gray>"
   - " <color:#00b4db>/<command> exempt</color> <gray>- Исключить игрока из проверок</gray>"

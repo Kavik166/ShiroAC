@@ -21,6 +21,7 @@ import ac.shiro.config.ConfigManager
 import ac.shiro.di.shiroModules
 import ac.shiro.integration.ShiroFlags
 import ac.shiro.packet.ProtocolLibAttacks
+import ac.shiro.training.TrainingDummies
 import java.sql.DriverManager
 import java.util.logging.Level
 import org.bukkit.plugin.java.JavaPlugin
@@ -29,6 +30,7 @@ import org.koin.core.context.stopKoin
 
 class Shiro : JavaPlugin() {
   private var protocolBridge: AutoCloseable? = null
+  private var dummies: TrainingDummies? = null
   private var core: ShiroCore? = null
   private val packetEventsLoader = PacketEventsLoader(this)
   private var packetEventsLoadFailure: Throwable? = null
@@ -60,6 +62,7 @@ class Shiro : JavaPlugin() {
     val koinApp = startKoin { modules(shiroModules(this@Shiro, packetEventsLoader)) }
     core = koinApp.koin.get()
     core?.enable()
+    dummies = koinApp.koin.get<TrainingDummies>().also { server.pluginManager.registerEvents(it, this) }
     val protocol = server.pluginManager.getPlugin("ProtocolLib")
     if (protocol?.isEnabled != true) return
     val settings = koinApp.koin.get<ConfigManager>().config
@@ -89,6 +92,8 @@ class Shiro : JavaPlugin() {
 
     runCatching { protocolBridge?.close() }
     protocolBridge = null
+    runCatching { dummies?.close() }
+    dummies = null
     runCatching { core?.disable() }
     core = null
     runCatching { stopKoin() }

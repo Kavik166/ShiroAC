@@ -104,6 +104,7 @@ class TrackingState {
   var preAttackCooldownProgress: Float = 1.0f
   var swungThisTick: Boolean = false
   var attackThisTick: Boolean = false
+  var dummyAttackThisTick: Boolean = false
   var windowStartThisTick: Boolean = false
   var windowStartKind: Short = 0
   var enabledWindowStarts: () -> Int = { MELEE_PLAYER_ONLY }
@@ -173,6 +174,7 @@ class TrackingState {
 
     swungThisTick = false
     attackThisTick = false
+    dummyAttackThisTick = false
     windowStartThisTick = false
     windowStartKind = 0
     damageTakenThisTick = 0.0f
@@ -201,6 +203,7 @@ class TrackingState {
   fun onTickAborted() {
     swungThisTick = false
     attackThisTick = false
+    dummyAttackThisTick = false
     windowStartThisTick = false
     windowStartKind = 0
     damageTakenThisTick = 0.0f
@@ -334,6 +337,7 @@ class TrackingState {
     damageTakenThisTick = 0.0f
     swungThisTick = false
     attackThisTick = false
+    dummyAttackThisTick = false
     windowStartThisTick = false
     windowStartKind = 0
     damageTakenThisTick = 0.0f

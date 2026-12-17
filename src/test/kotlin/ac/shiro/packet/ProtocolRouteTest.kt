@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 class ProtocolRouteTest {
   @Test
   fun `active ProtocolLib route skips the PacketEvents decoder`() {
-    val actions = ClientActions(mockk(), mockk())
+    val actions = ClientActions(mockk(), mockk(), mockk())
     val event = mockk<PacketReceiveEvent>()
     val player = mockk<ShiroPlayer>()
     actions.protocolActive = { true }

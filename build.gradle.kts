@@ -18,7 +18,7 @@ BuildConfig.init(project)
 
 group = "ac.shiro"
 
-version = (findProperty("shiroVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.6"
+version = (findProperty("shiroVersion") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.8"
 
 repositories {
   mavenCentral()
@@ -317,6 +317,10 @@ bukkit {
     register("shiro.disable") {
       description = "Stops every check for the player, nothing is sent to the API"
       default = Permission.Default.FALSE
+    }
+    register("shiro.dummy") {
+      description = "Spawn and remove a personal training mannequin"
+      default = Permission.Default.OP
     }
     register("shiro.collect") {
       description = "Parent permission for data collection commands"

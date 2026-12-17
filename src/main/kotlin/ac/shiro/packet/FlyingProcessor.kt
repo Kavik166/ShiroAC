@@ -92,7 +92,7 @@ class FlyingProcessor(
     }
     player.ensureTickBufferCapacity()
     val skipped =
-      player.packetStateData.shouldIgnoreFlyingTick && !tracking.windowStartThisTick ||
+      player.packetStateData.shouldIgnoreFlyingTick && !tracking.windowStartThisTick && !tracking.dummyAttackThisTick ||
         !withinFloodBudget(player)
     if (skipped) return
 

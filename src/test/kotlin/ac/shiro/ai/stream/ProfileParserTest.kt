@@ -68,6 +68,16 @@ class ProfileParserTest {
   private fun parse(edit: ObjectNode.() -> Unit = {}) =
     ProfileParser.parse(node().apply(edit)).getOrThrow()
 
+  @Test
+  fun `context extends stream lifetime only for an active requesting model`() {
+    val base = parse()
+    val pulse = parse { model("c").put("history_ticks", 100) }
+    assertEquals(101, pulse.closeHorizon)
+    assertEquals(base.wire, pulse.wire)
+    assertEquals(base.model("c")!!.post, pulse.model("c")!!.post)
+    assertEquals(base.narrowed(setOf("c")).closeHorizon, pulse.narrowed(setOf("c")).closeHorizon)
+  }
+
   private fun rejectReasons(edit: ObjectNode.() -> Unit): List<String> {
     val result = ProfileParser.parse(node().apply(edit))
     assertTrue(result.isFailure, "expected rejection")

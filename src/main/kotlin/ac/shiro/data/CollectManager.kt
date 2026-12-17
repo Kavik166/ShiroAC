@@ -112,11 +112,14 @@ class CollectManager(
 
     val tracker = windows.getOrPut(uuid) { AttackWindowTracker() }
     val collect = configManager.settings.collect
+    val tracking = shiroPlayer.tracking
+    val pvp = tracking.windowStartThisTick && tracking.windowStartKind == TickData.START_MELEE_PLAYER
+    // Keep training windows distinct from PvP. They must not trigger live checks.
+    if (tracking.dummyAttackThisTick && !pvp) shiroPlayer.tickBuffer.markAttack()
     tracker.onTick(
       shiroPlayer.tickBuffer,
-      shiroPlayer.tracking.windowStartThisTick &&
-        shiroPlayer.tracking.windowStartKind == TickData.START_MELEE_PLAYER,
-      shiroPlayer.tracking.windowStartKind,
+      pvp || tracking.dummyAttackThisTick,
+      if (pvp) TickData.START_MELEE_PLAYER else TickData.START_MELEE_LIVING_OTHER,
       collect.post,
     ) { ticks, attackIndex, kind ->
       val window =

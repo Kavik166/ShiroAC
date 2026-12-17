@@ -27,6 +27,7 @@ import ac.shiro.database.DatabaseManager
 import ac.shiro.entity.PacketEntity
 import ac.shiro.player.ShiroPlayer
 import ac.shiro.scheduler.SchedulerService
+import ac.shiro.training.TrainingDummies
 import com.github.retrooper.packetevents.event.PacketReceiveEvent
 import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes
@@ -39,6 +40,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPl
 class ClientActions(
   private val scheduler: SchedulerService,
   private val databaseManager: DatabaseManager,
+  private val dummies: TrainingDummies,
 ) {
   @Volatile var protocolActive: (() -> Boolean)? = null
 
@@ -97,6 +99,18 @@ class ClientActions(
     val tracking = player.tracking
     tracking.crystalSpawnToAttack =
       player.crystalTracker.spawnToAttack(targetId, tracking.tickIndex)
+    if (target != null && !target.isPlayer) {
+      when (dummies.classifyHit(player.uuid, targetId)) {
+        TrainingDummies.Hit.PRACTICE -> return
+        TrainingDummies.Hit.RECORD -> {
+          tracking.onAttack(targetId, tracking.sprinting)
+          tracking.dummyAttackThisTick = true
+          tracking.attackTargetType = TickData.TARGET_LIVING_OTHER
+          return
+        }
+        TrainingDummies.Hit.NORMAL -> Unit
+      }
+    }
     tracking.attackTargetType = classify(target)
     if (target != null && target.isPlayer) {
       tracking.onAttack(targetId, tracking.sprinting)

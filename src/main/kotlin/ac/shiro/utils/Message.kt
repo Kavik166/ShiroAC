@@ -141,6 +141,13 @@ enum class Message(val path: String, val legacyPath: String? = null) {
   BRAND_NOTIFICATION("brand.notification"),
   BRAND_DISCONNECT_FORGE("brand.disconnect-forge"),
 
+  DUMMY_SPAWNED("dummy.spawned"),
+  DUMMY_EXISTS("dummy.exists"),
+  DUMMY_REMOVED("dummy.removed"),
+  DUMMY_MISSING("dummy.missing"),
+  DUMMY_BLOCKED("dummy.blocked"),
+  DUMMY_NAME("dummy.name"),
+
   // DataCollect
   COLLECT_DETAILS_REQUIRED("collect.details-required"),
   COLLECT_INVALID_TYPE("collect.invalid-type"),
