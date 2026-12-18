@@ -108,6 +108,7 @@ class CollectSession(
   private fun generateSessionDirName(): String {
     val timestamp = TIMESTAMP_FORMAT.format(startTime)
     val safeLabel = label.replace(' ', '_').replace(Regex("[/\\\\?%*:|\"<>']"), "-")
+    if (label == "UNLABELED auto") return "auto_${playerName}_${timestamp}_${sessionId}"
     return "${safeLabel}_${playerName}_${timestamp}"
   }
 

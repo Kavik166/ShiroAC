@@ -37,11 +37,77 @@ class CollectManager(
   private val windows: MutableMap<UUID, AttackWindowTracker> = ConcurrentHashMap()
   private val unsavedSessions: MutableMap<UUID, CollectSession> = ConcurrentHashMap()
 
-  fun startCollecting(shiroPlayer: ShiroPlayer, label: String): Boolean {
+  private val participants = ConcurrentHashMap.newKeySet<UUID>()
+  @Volatile private var expires = 0L
+  private val autoLabel = "UNLABELED auto"
+
+  fun available() = configManager.settings.collect.upload && System.currentTimeMillis() < expires
+
+  private val notices = ConcurrentHashMap<UUID, Any>()
+  private val optOut by lazy { org.bukkit.NamespacedKey(plugin, "no_auto_recording") }
+  @Volatile private var automatic = false
+
+  fun updateLease(enabled: Boolean, all: Boolean = false) {
+    automatic = enabled && all
+    expires = if (enabled) System.currentTimeMillis() + 90000 else 0L
+    if (!available()) {
+      notices.clear()
+      participants.toList().forEach { leave(it) }
+    }
+  }
+
+  fun invite(player: org.bukkit.entity.Player) {
+    val uuid = player.uniqueId
+    if (!automatic || !available() || uuid in participants || notices.containsKey(uuid)) return
+    val token = Any()
+    if (notices.putIfAbsent(uuid, token) != null) return
+    scheduler.runSync(player) {
+      if (!player.isOnline || notices[uuid] !== token || !available() || !automatic) {
+        notices.remove(uuid, token)
+        return@runSync
+      }
+      if (player.persistentDataContainer.has(optOut, org.bukkit.persistence.PersistentDataType.BYTE)) return@runSync
+      player.sendMessage("Shiro · Через 10 секунд начнётся запись движений в бою с ником и UUID для обучения античита. Отказаться на этом сервере — /shiro dc leave")
+      scheduler.runLater(player, {
+        synchronized(this) {
+          if (player.isOnline && notices[uuid] === token && automatic && available() &&
+              !player.persistentDataContainer.has(optOut, org.bukkit.persistence.PersistentDataType.BYTE)) {
+            participants.add(uuid)
+          }
+        }
+      }, 200L)
+    }
+  }
+
+  fun optOut(player: org.bukkit.entity.Player) {
+    player.persistentDataContainer.set(optOut, org.bukkit.persistence.PersistentDataType.BYTE, 1.toByte())
+    leave(player.uniqueId)
+  }
+
+  fun join(player: org.bukkit.entity.Player): Boolean {
+    val uuid = player.uniqueId
+    player.persistentDataContainer.remove(optOut)
+    if (!available()) return false
+    participants.add(uuid)
+    return true
+  }
+
+  @Synchronized fun leave(uuid: UUID) {
+    notices.remove(uuid)
+    participants.remove(uuid)
+    if (activeSessions[uuid]?.label == autoLabel) stopCollecting(uuid)
+  }
+
+  fun participantCount() = participants.size
+  fun autoWindows() = activeSessions.values.filter { it.label == autoLabel }.sumOf { it.windowCount() }
+
+  @Synchronized fun startCollecting(shiroPlayer: ShiroPlayer, label: String): Boolean {
     val uuid = shiroPlayer.uuid
     if (activeSessions.containsKey(uuid)) return false
-    shiroPlayer.tracking.pendingSequenceBreak = true
-    shiroPlayer.tracking.pendingBufferReset = true
+    if (label != autoLabel) {
+      shiroPlayer.tracking.pendingSequenceBreak = true
+      shiroPlayer.tracking.pendingBufferReset = true
+    }
 
     activeSessions[uuid] =
       CollectSession(
@@ -56,7 +122,7 @@ class CollectManager(
     return true
   }
 
-  fun stopCollecting(uuid: UUID): Boolean {
+  @Synchronized fun stopCollecting(uuid: UUID): Boolean {
     val session = removeSession(uuid) ?: return false
     // runAsync only starts on the next heartbeat, so the write is not guaranteed by shutdown.
     unsavedSessions[session.sessionId] = session
@@ -81,7 +147,7 @@ class CollectManager(
       null
     }
 
-  fun cancelCollecting(uuid: UUID): Boolean = removeSession(uuid) != null
+  @Synchronized fun cancelCollecting(uuid: UUID): Boolean = removeSession(uuid) != null
 
   fun getSession(uuid: UUID): CollectSession? = activeSessions[uuid]
 
@@ -104,6 +170,19 @@ class CollectManager(
 
   fun onTick(shiroPlayer: ShiroPlayer) {
     val uuid = shiroPlayer.uuid
+    if (uuid in participants) {
+      val current = activeSessions[uuid]
+      if (!available() || current == null || (current.label == autoLabel &&
+          (current.windowCount() >= 150 || System.currentTimeMillis() - current.startTime.toEpochMilli() >= 300000))) {
+        synchronized(this) {
+          if (!available()) leave(uuid)
+          else if (uuid in participants && current === activeSessions[uuid]) {
+            if (current != null) stopCollecting(uuid)
+            startCollecting(shiroPlayer, autoLabel)
+          }
+        }
+      }
+    }
     val session = activeSessions[uuid]
     if (session == null) {
       windows.remove(uuid)
@@ -130,7 +209,9 @@ class CollectManager(
           attackIndex,
           kind,
         )
-      if (window != null) session.addWindow(window)
+      if (window != null) synchronized(this) {
+        if (activeSessions[uuid] === session) session.addWindow(window)
+      }
     }
   }
 

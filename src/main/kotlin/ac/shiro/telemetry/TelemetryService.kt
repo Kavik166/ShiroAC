@@ -51,6 +51,7 @@ class TelemetryService(
   private val playerDataManager: PlayerDataManager,
   private val events: ShiroEvents,
   private val plugin: ac.shiro.Shiro,
+  private val collection: ac.shiro.data.CollectManager,
   private val punishmentSync: PunishmentSync,
   private val suspicion: SuspicionPolicy,
 ) {
@@ -87,10 +88,18 @@ class TelemetryService(
         punishmentDelta.increment()
       }
     val jitter = ThreadLocalRandom.current().nextLong(PERIOD_TICKS)
-    handle = scheduler.runTimer({ tick() }, jitter, PERIOD_TICKS)
+    var countdown = 0
+    handle = scheduler.runTimer({
+      if (collection.available() || countdown <= 0) {
+        tick()
+        countdown = 6
+      }
+      countdown--
+    }, jitter, PERIOD_TICKS / 6)
   }
 
   fun stop() {
+    collection.updateLease(false)
     stopping = true
     runCatching { events.unsubscribeAll(plugin) }
     runCatching { handle?.cancel() }
@@ -120,6 +129,7 @@ class TelemetryService(
     val settings = configManager.settings
     val url = settings.ai.deviceUrl("heartbeat")
     if (!settings.telemetry.enabled || !keyValid(settings.ai.key) || url == null) {
+      collection.updateLease(false)
       return
     }
     val beat =
@@ -171,6 +181,10 @@ class TelemetryService(
       buildMap<String, Any?> {
         put("instance_id", instanceId)
         settings.telemetry.groupId?.let { put("group_id", it) }
+        put("auto_windows", collection.autoWindows())
+        put("auto_players", collection.participantCount())
+        put("auto_all_supported", true)
+        put("auto_ready", settings.collect.upload)
         put("online", beat.online)
         put("suspicious", beat.suspicious)
         put("tps", beat.tps)
@@ -196,7 +210,7 @@ class TelemetryService(
       val request = buildRequest(url, settings, beat, stopping = false, REQUEST_TIMEOUT)
       val response = client.send(request, HttpBodies.text(HttpBodies.PANEL_LIMIT))
       val ok = HttpOutcome.of(response.statusCode()) == HttpOutcome.OK
-      if (ok) {
+      if (ok && !stopping) {
         applyServerState(response.body(), applyParams = true)
       }
       mark(ok)
@@ -214,6 +228,10 @@ class TelemetryService(
     val used = field("quota_used_percent")?.asInt(0)
     if (used != null) quota = QuotaSnapshot(used)
     if (applyParams) {
+      collection.updateLease(field("auto_all")?.asBoolean(false) == true, true)
+      if (collection.available()) {
+        playerDataManager.getPlayers().forEach { it.playerOrNull?.let(collection::invite) }
+      }
       field("model")
         ?.asString("")
         ?.takeIf(String::isNotBlank)

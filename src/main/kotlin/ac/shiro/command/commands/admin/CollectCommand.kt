@@ -44,6 +44,20 @@ class CollectCommand(
   private val playerDataManager: PlayerDataManager,
 ) : ShiroCommand {
   override fun register(manager: CommandManager<Sender>) {
+    for (action in listOf("join", "leave")) {
+      manager.shiroCommand {
+        literal("collect", Description.empty(), "dc").literal(action).handler { ctx ->
+          val player = ctx.sender().nativeSender as? Player ?: return@handler
+          if (action == "leave") {
+            collectManager.optOut(player)
+            player.sendMessage("Shiro · Автосбор отключён для вас. Вернуть — /shiro dc join")
+          } else if (collectManager.join(player)) {
+            player.sendMessage("Shiro · Записываем бои с ником и UUID для обучения. Остановить /shiro dc leave")
+          } else player.sendMessage("Shiro · Отказ снят. Автосбор пока недоступен.")
+        }
+      }
+    }
+
     val typeSuggestions = listOf("LEGIT", "CHEAT").map { Suggestion.suggestion(it) }
 
     val typeProvider = SuggestionProvider.suggesting<Sender>(typeSuggestions)

@@ -57,6 +57,7 @@ class PlayerDataManager(
       return
     }
     val player = tracked.playerOrNull
+    collectManager.leave(uuid)
     if (collectManager.getSession(uuid) != null) {
       collectManager.stopCollecting(uuid)
     }
